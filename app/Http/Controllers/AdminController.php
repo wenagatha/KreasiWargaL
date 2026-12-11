@@ -68,7 +68,7 @@ class AdminController extends Controller
             ->join('lomba as l', 'l.id', '=', 'p.lomba_id')
             ->leftJoin('karya as k', 'k.pendaftaran_id', '=', 'p.id')
             ->where('p.id', $registration)
-            ->select('p.*', 'l.nama as lomba', 'k.judul', 'k.file_pdf', 'k.file_word', 'k.file_pernyataan', 'k.file_kartu as karya_file_kartu', 'k.dikirim_pada')
+            ->select('p.*', 'l.nama as lomba', 'k.judul', 'k.file_pdf', 'k.file_word', 'k.file_pernyataan', 'k.file_kartu as karya_file_kartu', 'k.dikirim_pada', 'k.ai_skor', 'k.ai_jejak', 'k.ai_status', 'k.perlu_cek_ai')
             ->first();
         abort_unless($entry, 404);
 

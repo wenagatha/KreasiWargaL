@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use App\Jobs\CheckPosterWithDetector;
 
 class CompetitionController extends Controller
 {
@@ -167,13 +168,12 @@ class CompetitionController extends Controller
 
         try {
             DB::transaction(function () use ($data, $registration, $old, $newFile, $oldFile, $user, $competition): void {
-                $values = [
-                    'judul' => trim($data['judul']),
-                    'file_pdf' => $newFile ?? $oldFile,
-                    'dikirim_pada' => now(),
-                ];
-                if ($old) {
-                    DB::table('karya')->where('id', $old->id)->update($values);
+            $values = [
+                'judul' => trim($data['judul']),
+                'file_pdf' => $newFile ?? $oldFile,
+                'dikirim_pada' => now(),
+            ] + ($newFile ? ['ai_skor' => null, 'ai_jejak' => '', 'ai_status' => 'menunggu', 'perlu_cek_ai' => false] : []);                if ($old) {
+            DB::table('karya')->where('id', $old->id)->update($values);
                 } else {
                     DB::table('karya')->insert($values + [
                         'pendaftaran_id' => $registration->id,
@@ -202,6 +202,11 @@ class CompetitionController extends Controller
 
         if ($newFile && $oldFile) {
             File::delete($this->uploadPath($oldFile));
+        }
+        
+        if ($newFile) {
+            $karyaId = DB::table('karya')->where('pendaftaran_id', $registration->id)->value('id');
+            CheckPosterWithDetector::dispatchAfterResponse($karyaId, $this->uploadPath($newFile));
         }
 
         return redirect()->route('submissions')->with('success', 'Poster berhasil diunggah dan tercatat.');

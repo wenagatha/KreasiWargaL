@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    'detector' => [
+        'driver'    => env('DETECTOR_DRIVER', 'sightengine'),
+        'user'      => env('DETECTOR_USER'),
+        'secret'    => env('DETECTOR_SECRET'),
+        'url'       => env('DETECTOR_URL', 'http://127.0.0.1:8001'),
+        'token'     => env('DETECTOR_TOKEN'),
+        'threshold' => (float) env('DETECTOR_THRESHOLD', 0.7),
+    ],
 ];

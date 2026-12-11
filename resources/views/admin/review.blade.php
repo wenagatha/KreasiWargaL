@@ -47,6 +47,17 @@
         @endif
         <div class="file-links">
           @if ($entry->file_pdf)<x-button :href="route('files.download', [$entry->id, 'poster'])" variant="secondary" small target="_blank" rel="noopener"><x-icon name="eye" />Buka poster</x-button>@endif
+          @if ($entry->file_pdf)
+          @if ($entry->ai_status === 'menunggu')
+              <p class="muted">Cek AI: sedang diproses…</p>
+          @elseif ($entry->ai_status === 'selesai')
+              <p class="muted">Cek AI: skor {{ number_format($entry->ai_skor, 2) }}
+                @if ($entry->perlu_cek_ai) — <strong>perlu ditinjau panitia</strong>@endif
+                @if ($entry->ai_jejak) (jejak metadata: {{ $entry->ai_jejak }})@endif</p>
+          @else
+              <p class="muted"><strong>Cek AI tidak otomatis ({{ $entry->ai_status }}) — periksa manual.</strong></p>
+          @endif
+          @endif
           @if ($entry->karya_file_kartu || $entry->file_kartu)<x-button :href="route('files.download', [$entry->id, 'kartu'])" variant="secondary" small target="_blank" rel="noopener"><x-icon name="file" />Bukti domisili / identitas</x-button>@endif
           @if ($entry->file_word)<x-button :href="route('files.download', [$entry->id, 'word'])" variant="secondary" small><x-icon name="download" />Naskah (arsip)</x-button>@endif
           @if ($entry->file_pernyataan)<x-button :href="route('files.download', [$entry->id, 'pernyataan'])" variant="secondary" small target="_blank" rel="noopener"><x-icon name="file" />Surat pernyataan (arsip)</x-button>@endif
