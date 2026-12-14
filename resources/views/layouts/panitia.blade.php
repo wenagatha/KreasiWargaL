@@ -3,7 +3,7 @@
 @section('body')
 <div class="app">
   <aside class="side admin" aria-label="Menu panitia">
-    <x-logo :href="route('panitia.dashboard')" />
+    <x-logo :href="route('home')" />
     <nav>
       <p class="grp">Panitia</p>
       <ul>

@@ -38,11 +38,6 @@
             @endif
           </strong>
         </p>
-
-        <p>
-          Perlu Pemeriksaan Manual:
-          <strong>{{ $work->perlu_cek_ai ? 'Ya' : 'Tidak' }}</strong>
-        </p>
       </div>
     </div>
     <div class="panel">

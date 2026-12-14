@@ -82,6 +82,64 @@
   .landing-menu summary{list-style:none;cursor:pointer;width:42px;height:42px;display:grid;place-items:center;border:2px solid var(--navy);border-radius:10px;background:var(--white);box-shadow:var(--shadow)}
   .landing-menu summary::-webkit-details-marker{display:none}
   .landing-menu summary svg{width:20px;height:20px}
+
+/* Perbaikan posisi dan ukuran navbar landing */
+      .landing-pnav > .wrap {
+          width: 100%;
+          max-width: none;
+          padding-left: 24px;
+          padding-right: 24px;
+          grid-template-columns: 1fr auto 1fr;
+      }
+
+      .landing-header-actions {
+          justify-self: end;
+          display: flex;
+          align-items: center;
+          gap: 12px;
+      }
+
+      /* Tombol profil dan notifikasi */
+      .landing-icon {
+          width: 50px;
+          height: 50px;
+      }
+
+      .landing-icon svg {
+          width: 24px;
+          height: 24px;
+      }
+
+      /* Tombol burger */
+      .landing-menu summary {
+          width: 50px;
+          height: 50px;
+      }
+
+      .landing-menu summary svg {
+          width: 25px;
+          height: 25px;
+      }
+
+      /* Tampilan layar kecil */
+      @media (max-width: 600px) {
+          .landing-pnav > .wrap {
+              padding-left: 14px;
+              padding-right: 14px;
+              gap: 8px;
+          }
+
+          .landing-header-actions {
+              gap: 8px;
+          }
+
+          .landing-icon,
+          .landing-menu summary {
+              width: 44px;
+              height: 44px;
+          }
+      }
+
   .landing-menu-sheet{position:absolute;right:0;top:52px;z-index:30;min-width:220px;padding:10px;display:flex;flex-direction:column;gap:2px;background:var(--white);border:2px solid var(--navy);border-radius:var(--r-md);box-shadow:var(--shadow-lg)}
   .landing-menu-sheet a{padding:10px 12px;border-radius:8px;font-weight:600;font-size:14px}
   .landing-menu-sheet a:hover{background:var(--cream)}
@@ -627,3 +685,299 @@
   .showcase .wall{padding:14px 0 10px}
   .ann h3 a:hover{text-decoration:underline;text-underline-offset:4px}
   .ann-form-actions{display:flex;gap:10px;flex-wrap:wrap}
+
+
+  /* ================================
+    PANITIA NOTIFICATION PAGE
+  ================================ */
+  .notification-page {
+      margin-top: 24px;
+  }
+  .notification-page-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+  }
+  .notification-page-heading h2 {
+      margin: 0 0 5px;
+      color: var(--navy);
+      font-size: 19px;
+      font-weight: 800;
+  }
+  .notification-page-heading p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+  }
+  .notification-total {
+      padding: 8px 13px;
+      border: 1px solid var(--line, #dce0e5);
+      border-radius: 999px;
+      background: #fff;
+      color: var(--navy);
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+  }
+  .notification-feed {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+  }
+  .notification-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 15px;
+      padding: 19px;
+      border: 1.5px solid var(--navy);
+      border-radius: 14px;
+      background: #fff;
+      transition: transform .2s ease, box-shadow .2s ease;
+  }
+  .notification-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 0 rgba(35, 49, 75, .10);
+  }
+  .notification-icon,
+  .notification-empty-icon {
+      display: grid;
+      place-items: center;
+      flex: 0 0 44px;
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: #fff1e6;
+      color: #ed741b;
+  }
+  .notification-icon svg,
+  .notification-empty-icon svg {
+      width: 22px;
+      height: 22px;
+  }
+  .notification-content {
+      flex: 1;
+      min-width: 0;
+  }
+  .notification-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      margin-bottom: 7px;
+  }
+  .notification-card-top strong {
+      color: var(--navy);
+      font-size: 14px;
+      font-weight: 800;
+  }
+  .notification-card-top time {
+      color: var(--muted);
+      font-size: 12px;
+  }
+  .notification-content > p {
+      margin: 0;
+      color: var(--text, #3e4655);
+      font-size: 14px;
+      line-height: 1.65;
+      overflow-wrap: anywhere;
+  }
+  .notification-date {
+      display: block;
+      margin-top: 9px;
+      color: var(--muted);
+      font-size: 11px;
+  }
+  .notification-empty {
+      padding: 48px 20px;
+      border: 1.5px dashed #cbd0d8;
+      border-radius: 14px;
+      background: #fff;
+      text-align: center;
+  }
+  .notification-empty-icon {
+      margin: 0 auto 14px;
+  }
+  .notification-empty h3 {
+      margin: 0 0 7px;
+      color: var(--navy);
+      font-size: 17px;
+  }
+  .notification-empty p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+  }
+  @media (max-width: 600px) {
+      .notification-card {
+          gap: 11px;
+          padding: 14px;
+      }
+      .notification-icon {
+          flex-basis: 38px;
+          width: 38px;
+          height: 38px;
+      }
+      .notification-card-top {
+          align-items: flex-start;
+          flex-direction: column;
+          gap: 4px;
+      }
+      .notification-page-heading {
+          align-items: flex-start;
+      }
+  }
+
+
+  /* ================================
+    PANITIA ACTIVITY HISTORY
+  ================================ */
+  .history-page {
+      margin-top: 24px;
+  }
+  .history-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+  }
+  .history-heading h2 {
+      margin: 0 0 5px;
+      color: var(--navy);
+      font-size: 19px;
+      font-weight: 800;
+  }
+  .history-heading p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+  }
+  .history-count {
+      padding: 8px 13px;
+      border: 1px solid #dce0e5;
+      border-radius: 999px;
+      background: #fff;
+      color: var(--navy);
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+  }
+  .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+  }
+  .history-card {
+      display: flex;
+      gap: 15px;
+      padding: 18px;
+      border: 1.5px solid var(--navy);
+      border-radius: 14px;
+      background: #fff;
+      transition: transform .2s ease, box-shadow .2s ease;
+  }
+  .history-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 0 rgba(35, 49, 75, .10);
+  }
+  .history-timeline {
+      flex-shrink: 0;
+  }
+  .history-icon {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: #fff1e6;
+      color: #ed741b;
+  }
+  .history-icon svg {
+      width: 21px;
+      height: 21px;
+  }
+  .history-content {
+      flex: 1;
+      min-width: 0;
+  }
+  .history-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 7px;
+  }
+  .history-card-top strong {
+      color: var(--navy);
+      font-size: 14px;
+      font-weight: 800;
+  }
+  .history-card-top time {
+      color: var(--muted);
+      font-size: 12px;
+  }
+  .history-action {
+      display: inline-block;
+      margin-bottom: 7px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      background: #f1f3f6;
+      color: var(--navy);
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: capitalize;
+  }
+  .history-content p {
+      margin: 0;
+      color: var(--text, #3e4655);
+      font-size: 14px;
+      line-height: 1.6;
+      overflow-wrap: anywhere;
+  }
+  .history-content small {
+      display: block;
+      margin-top: 9px;
+      color: var(--muted);
+      font-size: 11px;
+  }
+  .history-empty {
+      padding: 48px 20px;
+      border: 1.5px dashed #cbd0d8;
+      border-radius: 14px;
+      background: #fff;
+      text-align: center;
+  }
+  .history-empty > svg {
+      width: 34px;
+      height: 34px;
+      color: #ed741b;
+  }
+  .history-empty h3 {
+      margin: 12px 0 6px;
+      color: var(--navy);
+      font-size: 17px;
+  }
+  .history-empty p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+  }
+  @media (max-width: 600px) {
+      .history-card {
+          gap: 11px;
+          padding: 14px;
+      }
+      .history-icon {
+          width: 38px;
+          height: 38px;
+      }
+      .history-card-top {
+          align-items: flex-start;
+          flex-direction: column;
+          gap: 4px;
+      }
+  }
