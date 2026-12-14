@@ -2,12 +2,16 @@
 
 namespace Tests\Feature;
 
-use Database\Seeders\KreasiWargaLombaSeeder;
+use App\Jobs\CheckPosterWithDetector;
+use App\Models\Karya;
+use App\Models\Notifikasi;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 class KreasiWargaTest extends TestCase
@@ -19,9 +23,8 @@ class KreasiWargaTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->uploads = sys_get_temp_dir().'/kw-uploads-'.uniqid();
+        $this->uploads = sys_get_temp_dir().'/kreasiwarga-'.uniqid();
         config(['kreasiwarga.upload_path' => $this->uploads]);
-        $this->seed(KreasiWargaLombaSeeder::class);
     }
 
     protected function tearDown(): void
@@ -30,265 +33,459 @@ class KreasiWargaTest extends TestCase
         parent::tearDown();
     }
 
-    private function user(string $role = 'peserta', string $email = 'sari@example.com'): int
+    public function test_public_pages_render(): void
     {
-        return DB::table('pengguna')->insertGetId([
-            'nama_depan' => 'Sari', 'nama_belakang' => 'Wulandari', 'email' => $email,
-            'password_hash' => Hash::make('rahasia123'), 'role' => $role, 'gender' => 'Perempuan',
-            'tanggal_lahir' => '1998-04-17', 'dibuat_pada' => now(),
-        ]);
-    }
-
-    private function registration(int $userId, string $code = 'lingkunganku-bersih', string $status = 'Terdaftar'): int
-    {
-        return DB::table('pendaftaran')->insertGetId([
-            'pengguna_id' => $userId, 'lomba_id' => DB::table('lomba')->where('kode', $code)->value('id'),
-            'nama_peserta' => 'Sari', 'tipe_tim' => 'Individu', 'nomor_induk' => '', 'asal' => 'RT 03 / RW 05',
-            'email' => 'sari@example.com', 'whatsapp' => '081234567890', 'tahap' => 'terbuka',
-            'status' => $status, 'dibuat_pada' => now(),
-        ]);
-    }
-
-    public function test_public_pages_render_with_new_branding(): void
-    {
-        $this->get('/')->assertOk()->assertSee('KreasiWarga')->assertSee('Lingkunganku Bersih')->assertDontSee('Kemenham');
-        $this->get('/kompetisi')->assertOk()->assertSee('Semangat Gotong Royong');
-        $this->get('/kompetisi?q=pesta')->assertOk()->assertSee('Pesta Rakyat')->assertDontSee('Gotong Royong RW');
-        $this->get('/kompetisi/gotong-royong')->assertOk()->assertSee('Ketentuan lomba')->assertSee('Masuk &amp; daftar', false);
-        $this->get('/kompetisi/tidak-ada')->assertNotFound();
+        $this->get('/')->assertOk()->assertSee('KreasiWarga');
+        $this->get('/galeri')->assertOk();
+        $this->get('/pemenang')->assertOk()->assertSee('Belum ada pemenang');
+        $this->get('/pengumuman')->assertOk();
         $this->get('/masuk')->assertOk();
         $this->get('/daftar-akun')->assertOk();
-        $this->get('/admin/masuk')->assertOk();
     }
 
-    public function test_legacy_notification_url_stays_unavailable(): void
+    public function test_landing_header_centers_brand_with_notification_and_menu_actions(): void
     {
-        $this->get('/notifikasi')->assertNotFound();
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('class="pnav landing-pnav"', false)
+            ->assertSee('landing-brand', false)
+            ->assertSee('aria-label="Notifikasi"', false)
+            ->assertSee('aria-label="Profil"', false)
+            ->assertSee('Beranda')
+            ->assertSee('Galeri Karya')
+            ->assertSee('Pengumuman')
+            ->assertSee('Pemenang');
     }
 
-    public function test_participant_pages_require_login(): void
+    public function test_landing_notification_icon_opens_popover_without_opening_profile(): void
     {
-        foreach (['/dashboard', '/kompetisi-saya', '/kirim-karya', '/karya', '/akun/notifikasi', '/profil', '/lomba/gotong-royong/daftar'] as $url) {
-            $this->get($url)->assertRedirect();
-        }
-        $this->get('/dashboard')->assertRedirect(route('login', ['next' => '/dashboard']));
-    }
-
-    public function test_participant_pages_render_and_show_revision_note(): void
-    {
-        $id = $this->user();
-        $reg = $this->registration($id, 'lingkunganku-bersih', 'Perlu revisi');
-        DB::table('pendaftaran')->where('id', $reg)->update(['catatan_admin' => 'Resolusi terlalu rendah']);
-        DB::table('karya')->insert(['pendaftaran_id' => $reg, 'judul' => 'Tanam Satu', 'file_pdf' => str_repeat('a', 32).'.png', 'dikirim_pada' => now()]);
-        DB::table('notifikasi')->insert(['pengguna_id' => $id, 'pesan' => 'Halo notifikasi', 'dibuat_pada' => now()]);
-
-        $s = $this->withSession(['uid' => $id]);
-        $s->get('/dashboard')->assertOk()->assertSee('perlu revisi')->assertSee('Halo notifikasi');
-        $s->get('/kompetisi-saya')->assertOk()->assertSee('Resolusi terlalu rendah');
-        $s->get('/kompetisi-saya?filter=selesai')->assertOk()->assertDontSee('Resolusi terlalu rendah');
-        $s->get('/kirim-karya')->assertOk()->assertSee('Pesta Rakyat');
-        $s->get('/karya')->assertOk()->assertSee('Tanam Satu')->assertSee('Kirim revisi');
-        $s->get('/akun/notifikasi')->assertOk()->assertSee('Tandai semua dibaca');
-        $s->get('/profil')->assertOk()->assertSee('Ubah kata sandi');
-    }
-
-    public function test_registration_then_poster_upload_flow(): void
-    {
-        $id = $this->user();
-        $s = $this->withSession(['uid' => $id]);
-
-        $s->post('/lomba/gotong-royong/daftar', [
-            'tim' => 'individu', 'peserta' => 'Sari', 'asal' => 'RT 03 / RW 05',
-            'email' => 'sari@example.com', 'wa' => '0812 3456 7890', 'setuju' => '1',
-        ])->assertRedirect(route('work.show', 'gotong-royong'));
-        $this->assertDatabaseHas('pendaftaran', ['pengguna_id' => $id, 'status' => 'Terdaftar']);
-
-        // satu akun boleh ikut lebih dari satu lomba
-        $s->post('/lomba/pesta-rakyat/daftar', [
-            'tim' => 'individu', 'peserta' => 'Sari', 'asal' => 'RT 03 / RW 05',
-            'email' => 'sari@example.com', 'wa' => '081234567890', 'setuju' => '1',
-        ])->assertRedirect();
-        $this->assertSame(2, DB::table('pendaftaran')->count());
-
-        $s->get('/lomba/gotong-royong/unggah')->assertOk()->assertSee('Kebijakan AI');
-
-        $s->post('/lomba/gotong-royong/unggah', ['judul' => 'Atap Kita', 'setuju' => '1'])->assertSessionHasErrors('poster');
-        $s->post('/lomba/gotong-royong/unggah', ['judul' => 'Atap Kita', 'setuju' => '1', 'poster' => UploadedFile::fake()->create('x.docx', 10)])->assertSessionHasErrors('poster');
-
-        $s->post('/lomba/gotong-royong/unggah', [
-            'judul' => 'Atap Kita', 'setuju' => '1', 'poster' => UploadedFile::fake()->image('poster.png'),
-        ])->assertRedirect(route('submissions'));
-
-        $this->assertDatabaseHas('karya', ['judul' => 'Atap Kita']);
-        $this->assertDatabaseHas('pendaftaran', ['status' => 'Karya terkirim', 'tahap' => 'terkirim']);
-
-        $reg = DB::table('pendaftaran')->where('lomba_id', DB::table('lomba')->where('kode', 'gotong-royong')->value('id'))->first();
-        $s->get(route('files.download', [$reg->id, 'poster']))->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
-
-        // setelah terkirim, unggah ulang ditolak sampai panitia minta revisi
-        $s->post('/lomba/gotong-royong/unggah', ['judul' => 'Lagi', 'setuju' => '1', 'poster' => UploadedFile::fake()->image('b.png')])->assertForbidden();
-    }
-
-    public function test_participant_cannot_open_another_participants_file(): void
-    {
-        $owner = $this->user('peserta', 'a@example.com');
-        $other = $this->user('peserta', 'b@example.com');
-        $reg = $this->registration($owner);
-        File::ensureDirectoryExists($this->uploads);
-        $name = str_repeat('b', 32).'.png';
-        file_put_contents($this->uploads.'/'.$name, 'x');
-        DB::table('karya')->insert(['pendaftaran_id' => $reg, 'judul' => 'K', 'file_pdf' => $name, 'dikirim_pada' => now()]);
-
-        $this->withSession(['uid' => $owner])->get(route('files.download', [$reg, 'poster']))->assertOk();
-        $this->withSession(['uid' => $other])->get(route('files.download', [$reg, 'poster']))->assertNotFound();
-    }
-
-    public function test_password_change_requires_current_password(): void
-    {
-        $id = $this->user();
-        $s = $this->withSession(['uid' => $id]);
-
-        $s->post('/profil/kata-sandi', ['password_lama' => 'salah', 'password_baru' => 'baru12345', 'password_baru_confirmation' => 'baru12345'])
-            ->assertSessionHasErrors('password_lama');
-        $s->post('/profil/kata-sandi', ['password_lama' => 'rahasia123', 'password_baru' => 'baru12345', 'password_baru_confirmation' => 'baru12345'])
-            ->assertRedirect(route('profile'));
-        $this->assertTrue(Hash::check('baru12345', DB::table('pengguna')->where('id', $id)->value('password_hash')));
-    }
-
-    public function test_marking_notifications_read_only_affects_current_participant(): void
-    {
-        $a = $this->user('peserta', 'a@example.com');
-        $b = $this->user('peserta', 'b@example.com');
-        DB::table('notifikasi')->insert([
-            ['pengguna_id' => $a, 'pesan' => 'A', 'dibuat_pada' => now()],
-            ['pengguna_id' => $b, 'pesan' => 'B', 'dibuat_pada' => now()],
+        $participant = User::factory()->create();
+        Notifikasi::factory()->for($participant)->create([
+            'pesan' => 'Karya berhasil diperbarui.',
         ]);
 
-        $this->withSession(['uid' => $a])->post('/notifikasi/baca')->assertRedirect(route('account.notifications'));
-        $this->assertDatabaseHas('notifikasi', ['pengguna_id' => $a, 'dibaca' => 1]);
-        $this->assertDatabaseHas('notifikasi', ['pengguna_id' => $b, 'dibaca' => 0]);
+        $this->actingAs($participant)
+            ->get('/')
+            ->assertOk()
+            ->assertSee('<button type="button" class="landing-icon" aria-label="Notifikasi" aria-expanded="false" data-notification-toggle>', false)
+            ->assertSee('Karya berhasil diperbarui.')
+            ->assertDontSee('<a href="'.route('participant.profile').'" class="landing-icon" aria-label="Notifikasi"', false);
     }
 
-    public function test_admin_area_is_guarded_and_can_review(): void
+    public function test_public_pages_use_the_same_header_layout(): void
     {
-        $this->get('/admin/dashboard')->assertRedirect(route('admin.login'));
-
-        $participant = $this->user();
-        $reg = $this->registration($participant, 'lingkunganku-bersih', 'Karya terkirim');
-        $admin = $this->user('admin', 'admin@example.com');
-        $s = $this->withSession(['admin_id' => $admin, 'admin' => 'Admin', 'email' => 'admin@example.com']);
-
-        $s->get('/admin/dashboard')->assertOk()->assertSee('Daftar pendaftaran');
-        $s->get('/admin/notifikasi')->assertOk();
-        $s->get('/admin/profil')->assertOk();
-        $s->get('/admin/tinjau/'.$reg)->assertOk()->assertSee('Hasil tinjauan');
-        $s->post('/admin/tinjau/'.$reg, ['status' => 'Perlu revisi', 'catatan' => 'Naikkan resolusi'])
-            ->assertRedirect(route('admin.review', $reg));
-        $this->assertDatabaseHas('pendaftaran', ['id' => $reg, 'status' => 'Perlu revisi', 'tahap' => 'terbuka']);
-        $this->assertDatabaseHas('notifikasi', ['pengguna_id' => $participant]);
+        foreach (['/galeri', '/pengumuman', '/pemenang'] as $page) {
+            $this->get($page)
+                ->assertOk()
+                ->assertSee('class="pnav landing-pnav"', false)
+                ->assertSee('aria-label="Notifikasi"', false)
+                ->assertSee('aria-label="Profil"', false);
+        }
     }
 
-    public function test_login_and_signup_validate_input(): void
+    public function test_landing_page_shows_competition_choices_below_how_to_join(): void
     {
-        $this->post('/masuk', ['email' => 'x@example.com', 'password' => 'salah'])->assertSessionHasErrors('email');
-        $this->post('/daftar-akun', ['email' => 'bukan-email'])->assertSessionHasErrors(['first_name', 'email', 'password']);
+        $this->travelTo('2026-12-14 10:00:00');
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Kompetisi pilihan')
+            ->assertSee('Lingkunganku Bersih, Wargaku Sehat')
+            ->assertDontSee('Semangat Gotong Royong RW 05')
+            ->assertDontSee('Pesta Rakyat & Hari Jadi Kampung')
+            ->assertSee('href="'.route('signup').'" class="comp landing-comp is-open"', false);
+    }
+
+    public function test_participant_can_open_registration_form_for_selected_competition(): void
+    {
+        $participant = User::factory()->create();
+
+        $this->actingAs($participant)
+            ->get(route('lomba.register', 'semangat-gotong-royong-rw-05'))
+            ->assertOk()
+            ->assertSee('Form Pendaftaran')
+            ->assertSee('aria-current="page"', false)
+            ->assertSee('Semangat Gotong Royong RW 05')
+            ->assertSee('Kirim karya')
+            ->assertSee('action="'.route('karya.upload.submit').'"', false);
+    }
+
+    public function test_participant_and_panitia_pages_require_the_correct_role(): void
+    {
+        $this->get('/beranda')->assertRedirect(route('login', ['next' => '/beranda']));
+        $this->get('/panitia/dashboard')->assertRedirect(route('login', ['next' => '/panitia/dashboard']));
+
+        $participant = User::factory()->create();
+        $this->actingAs($participant)->get('/panitia/dashboard')->assertRedirect(route('beranda'));
+
+        $panitia = User::factory()->panitia()->create();
+        $this->actingAs($panitia)->get('/beranda')->assertRedirect(route('panitia.dashboard'));
+    }
+
+    public function test_panitia_dashboard_shows_monitoring_overview_and_latest_works(): void
+    {
+        $panitia = User::factory()->panitia()->create();
+        Karya::factory()->create([
+            'nama_peserta' => 'Budi Warga',
+            'judul' => 'Poster Kebersihan',
+            'status' => Karya::STATUS_MENUNGGU,
+        ]);
+
+        $this->actingAs($panitia)
+            ->get(route('panitia.dashboard'))
+            ->assertOk()
+            ->assertSee('Monitoring & Tinjauan Karya')
+            ->assertSee('Tren Unggahan Karya Harian')
+            ->assertSee('Daftar Karya Terbaru untuk Ditinjau')
+            ->assertSee('Poster Kebersihan');
+    }
+
+    public function test_participant_profile_sidebar_only_shows_edit_profile_history_and_help(): void
+    {
+        $participant = User::factory()->create();
+
+        $this->actingAs($participant)
+            ->get(route('participant.profile'))
+            ->assertOk()
+            ->assertSee('Edit Profil')
+            ->assertSee('Kompetisi pilihan')
+            ->assertSee('Riwayat')
+            ->assertSee('Butuh bantuan?')
+            ->assertDontSee('Unggah Karya')
+            ->assertDontSee('Pengumuman')
+            ->assertDontSee('<li><a href="'.route('participant.notifications').'"', false)
+            ->assertDontSee('Galeri Karya')
+            ->assertDontSee('Pemenang')
+            ->assertDontSee('<li><form method="post" action="'.route('logout').'"', false);
+    }
+
+    public function test_competition_choice_sidebar_link_opens_dashboard_competitions(): void
+    {
+        $participant = User::factory()->create();
+
+        $this->actingAs($participant)
+            ->get(route('beranda'))
+            ->assertOk()
+            ->assertSee('href="'.route('beranda').'"', false)
+            ->assertSee('Kompetisi pilihan')
+            ->assertSee('Pendaftaran dibuka');
+    }
+
+    public function test_dashboard_notification_icon_opens_notification_popover(): void
+    {
+        $participant = User::factory()->create();
+        Notifikasi::factory()->for($participant)->create([
+            'pesan' => 'Karya berhasil diperbarui.',
+        ]);
+
+        $this->actingAs($participant)
+            ->get(route('beranda'))
+            ->assertOk()
+            ->assertSee('<button type="button" class="iconbtn" aria-label="Notifikasi" aria-expanded="false" data-notification-toggle>', false)
+            ->assertSee('data-notification-sheet hidden', false)
+            ->assertSee('Karya berhasil diperbarui.')
+            ->assertSee('Tandai semua dibaca')
+            ->assertDontSee('<a class="iconbtn" href="'.route('participant.notifications').'" aria-label="Notifikasi">', false);
+    }
+
+    public function test_profile_page_does_not_show_notification_icon(): void
+    {
+        $participant = User::factory()->create();
+
+        $this->actingAs($participant)
+            ->get(route('participant.profile'))
+            ->assertOk()
+            ->assertDontSee('aria-label="Notifikasi"', false);
+    }
+
+    public function test_participant_can_logout_from_profile(): void
+    {
+        $participant = User::factory()->create();
+
+        $this->actingAs($participant)
+            ->get(route('participant.profile'))
+            ->assertOk()
+            ->assertSee('Keluar dari akun')
+            ->assertSee('action="'.route('logout').'"', false);
+
+        $this->post(route('logout'))
+            ->assertRedirect(route('home'));
+
+        $this->assertGuest();
+    }
+
+    public function test_participant_can_upload_and_display_profile_photo(): void
+    {
+        $participant = User::factory()->create();
+        $photo = UploadedFile::fake()->create('profile.jpg', 100, 'image/jpeg');
+
+        $this->actingAs($participant)
+            ->post(route('participant.profile.update'), [
+                'name' => $participant->name,
+                'email' => $participant->email,
+                'foto' => $photo,
+            ])
+            ->assertRedirect(route('participant.profile'));
+
+        $participant->refresh();
+        $this->assertNotNull($participant->foto_profil);
+        $this->assertFileExists($this->uploads.'/'.$participant->foto_profil);
+
+        $this->actingAs($participant)
+            ->get(route('beranda'))
+            ->assertOk()
+            ->assertSee(route('profil.foto', $participant), false);
+
+        $this->actingAs($participant)
+            ->get(route('profil.foto', $participant))
+            ->assertOk();
+    }
+
+    public function test_participant_sees_open_competition_with_upload_link(): void
+    {
+        $participant = User::factory()->create();
+        $this->travelTo('2026-12-20 16:58:00');
+
+        $this->actingAs($participant)
+            ->get(route('beranda'))
+            ->assertOk()
+            ->assertSee('Kompetisi pilihan')
+            ->assertSee('Pendaftaran dibuka')
+            ->assertSee(
+                'href="'.route('lomba.register', 'lingkunganku-bersih-wargaku-sehat').'" class="comp comp-featured is-open" aria-label="Daftar lomba Lingkunganku Bersih, Wargaku Sehat"',
+                false
+            );
+    }
+
+    public function test_participant_sees_closed_competition_without_upload_link(): void
+    {
+        $participant = User::factory()->create();
+        $this->travelTo('2026-12-20 17:00:00');
+
+        $this->actingAs($participant)
+            ->get(route('beranda'))
+            ->assertOk()
+            ->assertSee('Pendaftaran ditutup')
+            ->assertDontSee('aria-label="Daftar lomba ', false);
+    }
+
+    public function test_register_then_login_creates_only_participant(): void
+    {
         $this->post('/daftar-akun', [
-            'first_name' => 'Budi', 'email' => 'budi@example.com', 'password' => 'rahasia123',
-            'gender' => 'Laki-laki', 'birth_date' => '1990-01-01',
-        ])->assertRedirect();
-        $this->assertDatabaseHas('pengguna', ['email' => 'budi@example.com', 'role' => 'peserta']);
+            'name' => 'Budi Warga',
+            'email' => 'budi@example.com',
+            'password' => 'rahasia123',
+            'password_confirmation' => 'rahasia123',
+        ])->assertRedirect(route('beranda'));
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'budi@example.com',
+            'role' => User::ROLE_PESERTA,
+        ]);
+
+        $this->post('/keluar')->assertRedirect(route('home'));
+        $this->post('/masuk', [
+            'email' => 'budi@example.com',
+            'password' => 'rahasia123',
+        ])->assertRedirect(route('beranda'));
     }
 
-    private function verifiedImageWork(int $userId, string $code = 'lingkunganku-bersih'): array
+    public function test_upload_validates_format_and_size_then_dispatches_detector(): void
     {
-        $reg = $this->registration($userId, $code, 'Diverifikasi');
-        File::ensureDirectoryExists($this->uploads);
+        Queue::fake();
+        $participant = User::factory()->create();
+
+        $this->actingAs($participant)
+            ->post('/karya/unggah', [
+                'nama_peserta' => 'Budi',
+                'judul' => 'Poster Hijau',
+                'deskripsi' => 'Karya tentang kebersihan.',
+                'poster' => UploadedFile::fake()->create('poster.docx', 10, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+            ])
+            ->assertSessionHasErrors('poster');
+
+        $this->actingAs($participant)
+            ->post('/karya/unggah', [
+                'nama_peserta' => 'Budi',
+                'judul' => 'Poster Hijau',
+                'deskripsi' => 'Karya tentang kebersihan.',
+                'poster' => UploadedFile::fake()->create('poster.png', 10241, 'image/png'),
+            ])
+            ->assertSessionHasErrors('poster');
+
+        $this->actingAs($participant)
+            ->post('/karya/unggah', [
+                'nama_peserta' => 'Budi',
+                'judul' => 'Poster Hijau',
+                'deskripsi' => 'Karya tentang kebersihan.',
+                'poster' => UploadedFile::fake()->create('poster.png', 100, 'image/png'),
+            ])
+            ->assertRedirect(route('beranda'));
+
+        $this->assertDatabaseHas('karya', [
+            'user_id' => $participant->id,
+            'judul' => 'Poster Hijau',
+            'status' => Karya::STATUS_MENUNGGU,
+        ]);
+        Queue::assertPushed(CheckPosterWithDetector::class);
+    }
+
+    public function test_upload_succeeds_when_detector_connection_fails(): void
+    {
+        Http::fake(function (): void {
+            throw new ConnectionException('TLS certificate verification failed.');
+        });
+        $participant = User::factory()->create();
+
+        $this->actingAs($participant)
+            ->post('/karya/unggah', [
+                'nama_peserta' => 'Budi',
+                'judul' => 'Poster Hijau',
+                'deskripsi' => 'Karya tentang kebersihan.',
+                'poster' => UploadedFile::fake()->create('poster.png', 100, 'image/png'),
+            ])
+            ->assertRedirect(route('beranda'));
+
+        $this->assertDatabaseHas('karya', [
+            'user_id' => $participant->id,
+            'ai_status' => 'gagal',
+            'perlu_cek_ai' => true,
+        ]);
+    }
+
+    public function test_participant_cannot_open_another_participant_poster(): void
+    {
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
         $name = bin2hex(random_bytes(16)).'.png';
-        $fake = UploadedFile::fake()->image('p.png');
-        copy($fake->getPathname(), $this->uploads.'/'.$name);
-        $work = DB::table('karya')->insertGetId(['pendaftaran_id' => $reg, 'judul' => 'Tanam Satu', 'file_pdf' => $name, 'dikirim_pada' => now()]);
+        File::ensureDirectoryExists($this->uploads.'/poster');
+        file_put_contents($this->uploads.'/poster/'.$name, 'poster');
+        $work = Karya::factory()->create([
+            'user_id' => $owner->id,
+            'file_poster' => 'poster/'.$name,
+            'status' => Karya::STATUS_MENUNGGU,
+        ]);
 
-        return [$reg, $work];
+        $this->actingAs($owner)->get(route('karya.poster', $work))->assertOk();
+        $this->actingAs($other)->get(route('karya.poster', $work))->assertNotFound();
+
+        $work->update(['status' => Karya::STATUS_DIVERIFIKASI]);
+        $this->actingAs($other)->get(route('karya.poster', $work))->assertOk();
     }
 
-    public function test_gallery_only_shows_works_picked_by_admin(): void
+    public function test_panitia_can_change_status_and_records_notification_and_history(): void
     {
-        $id = $this->user();
-        [, $work] = $this->verifiedImageWork($id);
+        $participant = User::factory()->create();
+        $panitia = User::factory()->panitia()->create();
+        $work = Karya::factory()->create([
+            'user_id' => $participant->id,
+            'status' => Karya::STATUS_MENUNGGU,
+        ]);
 
-        $this->get('/galeri')->assertOk()->assertDontSee('Tanam Satu');
-        $this->get('/galeri/'.$work)->assertNotFound();
-        $this->get('/galeri/'.$work.'/gambar')->assertNotFound();
+        $this->actingAs($panitia)->post(route('panitia.karya.status', $work), [
+            'status' => Karya::STATUS_DIVERIFIKASI,
+            'catatan_panitia' => 'Poster memenuhi ketentuan.',
+        ])->assertRedirect(route('panitia.karya.show', $work));
 
-        DB::table('karya')->where('id', $work)->update(['tampil_galeri' => 1, 'peringkat' => 'Juara 1']);
-
-        $this->get('/galeri')->assertOk()->assertSee('Tanam Satu')->assertSee('Juara 1');
-        $this->get('/galeri/'.$work)->assertOk()->assertSee('Tanam Satu');
-        $this->get('/galeri/'.$work.'/gambar')->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
-        $this->get('/')->assertOk()->assertSee('Dinding karya warga')->assertSee('Tanam Satu');
-        $this->get('/galeri?lomba=pesta-rakyat')->assertOk()->assertDontSee('Tanam Satu');
+        $this->assertDatabaseHas('karya', [
+            'id' => $work->id,
+            'status' => Karya::STATUS_DIVERIFIKASI,
+        ]);
+        $this->assertDatabaseHas('notifikasi', [
+            'user_id' => $participant->id,
+        ]);
+        $this->assertDatabaseHas('riwayat', [
+            'user_id' => $panitia->id,
+            'aksi' => 'ubah_status',
+        ]);
     }
 
-    public function test_unverified_work_never_appears_in_gallery_even_if_flagged(): void
+    public function test_panitia_opening_work_automatically_marks_it_as_in_review(): void
     {
-        $id = $this->user();
-        [$reg, $work] = $this->verifiedImageWork($id);
-        DB::table('karya')->where('id', $work)->update(['tampil_galeri' => 1]);
-        DB::table('pendaftaran')->where('id', $reg)->update(['status' => 'Perlu revisi']);
+        $participant = User::factory()->create();
+        $panitia = User::factory()->panitia()->create();
+        $work = Karya::factory()->create([
+            'user_id' => $participant->id,
+            'status' => Karya::STATUS_MENUNGGU,
+        ]);
 
-        $this->get('/galeri/'.$work.'/gambar')->assertNotFound();
-        $this->get('/galeri')->assertDontSee('Tanam Satu');
+        $this->actingAs($panitia)
+            ->get(route('panitia.karya.show', $work))
+            ->assertOk()
+            ->assertSee('Ditinjau');
+
+        $this->assertDatabaseHas('karya', [
+            'id' => $work->id,
+            'status' => Karya::STATUS_DITINJAU,
+        ]);
+        $this->assertDatabaseHas('notifikasi', [
+            'user_id' => $participant->id,
+            'pesan' => 'Karyamu sedang ditinjau oleh panitia.',
+        ]);
+        $this->assertDatabaseHas('riwayat', [
+            'user_id' => $panitia->id,
+            'aksi' => 'ubah_status',
+        ]);
     }
 
-    public function test_admin_manages_gallery_and_announcements(): void
+    public function test_candidates_are_verified_only_and_limited_to_ten(): void
     {
-        $participant = $this->user();
-        [, $work] = $this->verifiedImageWork($participant);
-        $admin = $this->user('admin', 'admin@example.com');
-        $s = $this->withSession(['admin_id' => $admin, 'admin' => 'Panitia', 'email' => 'admin@example.com']);
+        $panitia = User::factory()->panitia()->create();
+        for ($i = 0; $i < 10; $i++) {
+            Karya::factory()->create([
+                'status' => Karya::STATUS_DIVERIFIKASI,
+                'is_kandidat' => true,
+            ]);
+        }
 
-        $s->get('/admin/galeri')->assertOk()->assertSee('Tanam Satu');
-        $s->post('/admin/galeri/'.$work, ['tampil' => '1', 'peringkat' => 'Juara 2'])->assertSessionHas('success');
-        $this->assertDatabaseHas('karya', ['id' => $work, 'tampil_galeri' => 1, 'peringkat' => 'Juara 2']);
+        $eleventh = Karya::factory()->create([
+            'status' => Karya::STATUS_DIVERIFIKASI,
+            'is_kandidat' => false,
+        ]);
+        $this->actingAs($panitia)
+            ->post(route('panitia.candidates.toggle', $eleventh))
+            ->assertSessionHasErrors('kandidat');
 
-        $s->get('/admin/pengumuman')->assertOk();
-        $s->post('/admin/pengumuman', ['judul' => 'Tenggat diperpanjang', 'isi' => 'Hingga 20 Desember.', 'kategori' => 'jadwal', 'dipublikasi' => '1', 'disematkan' => '1'])
-            ->assertRedirect(route('admin.announcements'));
-        $this->assertDatabaseHas('pengumuman', ['judul' => 'Tenggat diperpanjang', 'penulis' => 'Panitia']);
-        $this->assertDatabaseHas('notifikasi', ['pengguna_id' => $participant, 'pesan' => 'Pengumuman baru: Tenggat diperpanjang']);
-
-        $id = DB::table('pengumuman')->value('id');
-        $s->get('/admin/pengumuman/'.$id.'/ubah')->assertOk()->assertSee('Ubah pengumuman');
-        $s->post('/admin/pengumuman', ['judul' => '', 'isi' => 'x', 'kategori' => 'salah'])->assertSessionHasErrors(['judul', 'kategori']);
-
-        $this->get('/pengumuman')->assertOk()->assertSee('Tenggat diperpanjang')->assertSee('Disematkan');
-        $this->get('/pengumuman?kategori=hasil')->assertOk()->assertDontSee('Tenggat diperpanjang');
-        $this->get('/')->assertOk()->assertSee('Tenggat diperpanjang');
-
-        $s->post('/admin/pengumuman/'.$id.'/hapus')->assertRedirect();
-        $this->assertDatabaseMissing('pengumuman', ['id' => $id]);
+        $unverified = Karya::factory()->create([
+            'status' => Karya::STATUS_DITINJAU,
+            'is_kandidat' => false,
+        ]);
+        $this->actingAs($panitia)
+            ->post(route('panitia.candidates.toggle', $unverified))
+            ->assertNotFound();
     }
 
-    public function test_admin_cannot_put_unverified_or_pdf_work_in_gallery(): void
+    public function test_winners_must_be_exactly_three_candidates_and_publish_to_public_page(): void
     {
-        $participant = $this->user();
-        $reg = $this->registration($participant, 'lingkunganku-bersih', 'Karya terkirim');
-        $work = DB::table('karya')->insertGetId(['pendaftaran_id' => $reg, 'judul' => 'Belum', 'file_pdf' => str_repeat('c', 32).'.png', 'dikirim_pada' => now()]);
-        $this->post('/admin/galeri/'.$work, ['tampil' => '1'])->assertRedirect(route('admin.login'));
+        $panitia = User::factory()->panitia()->create();
+        $candidates = Karya::factory()->count(3)->create([
+            'status' => Karya::STATUS_DIVERIFIKASI,
+            'is_kandidat' => true,
+        ]);
 
-        $admin = $this->user('admin', 'admin@example.com');
-        $s = $this->withSession(['admin_id' => $admin, 'admin' => 'Panitia']);
+        $this->actingAs($panitia)->post('/panitia/pemenang', [
+            'peringkat' => $candidates->take(2)->pluck('id')->all(),
+        ])->assertSessionHasErrors('peringkat');
 
-        $s->post('/admin/galeri/'.$work, ['tampil' => '1'])->assertSessionHas('error');
-        $this->assertDatabaseHas('karya', ['id' => $work, 'tampil_galeri' => 0]);
-    }
+        $this->actingAs($panitia)->post('/panitia/pemenang', [
+            'peringkat' => $candidates->pluck('id')->all(),
+        ])->assertRedirect(route('panitia.winners.index'));
 
-    public function test_announcements_page_adapts_layout_for_logged_in_participant(): void
-    {
-        $id = $this->user();
-        DB::table('pengumuman')->insert(['judul' => 'Pameran poster', 'isi' => 'Minggu pagi.', 'kategori' => 'umum', 'dibuat_pada' => now()]);
+        foreach ($candidates as $rank => $candidate) {
+            $this->assertDatabaseHas('karya', [
+                'id' => $candidate->id,
+                'peringkat' => $rank + 1,
+            ]);
+        }
 
-        $this->get('/pengumuman')->assertOk()->assertSee('Pameran poster')->assertDontSee('Menu peserta');
-        $this->withSession(['uid' => $id])->get('/pengumuman')->assertOk()->assertSee('Pameran poster')->assertSee('Menu peserta');
+        $this->get('/pemenang')->assertOk()->assertSee('Belum ada pemenang');
+        $this->actingAs($panitia)->post('/panitia/pemenang/publikasi')
+            ->assertRedirect(route('panitia.winners.index'));
+
+        $this->assertDatabaseHas('pengumuman', ['kategori' => 'hasil']);
+        foreach ($candidates as $candidate) {
+            $this->assertDatabaseHas('notifikasi', ['user_id' => $candidate->user_id]);
+        }
+        $this->get('/pemenang')->assertOk()->assertSee($candidates->first()->judul);
     }
 }

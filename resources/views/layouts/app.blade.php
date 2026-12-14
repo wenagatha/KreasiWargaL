@@ -10,13 +10,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ asset('css/kreasiwarga.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/kreasiwarga.css') }}?v={{ filemtime(public_path('css/kreasiwarga.css')) }}">
   @stack('styles')
 </head>
 <body>
   @include('partials.icons')
   @yield('body')
-  <script src="{{ asset('js/kreasiwarga.js') }}" defer></script>
+  <script src="{{ asset('js/kreasiwarga.js') }}?v={{ filemtime(public_path('js/kreasiwarga.js')) }}" defer></script>
   @stack('scripts')
 </body>
 </html>

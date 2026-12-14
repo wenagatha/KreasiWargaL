@@ -2,9 +2,11 @@
 
 namespace App\Jobs;
 
+use App\Models\Karya;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -39,9 +41,15 @@ class CheckPosterWithDetector implements ShouldQueue
             return;
         }
 
-        [$skor, $jejak] = config('services.detector.driver') === 'service'
-            ? $this->viaService()
-            : $this->viaSightengine();
+        try {
+            [$skor, $jejak] = config('services.detector.driver') === 'service'
+                ? $this->viaService()
+                : $this->viaSightengine();
+        } catch (ConnectionException|RequestException $e) {
+            $this->failed($e);
+
+            return;
+        }
 
         $this->simpan([
             'ai_skor' => $skor,
@@ -54,6 +62,7 @@ class CheckPosterWithDetector implements ShouldQueue
     public function failed(\Throwable $e): void
     {
         // Detektor mati / kuota habis: jangan loloskan diam-diam, tandai untuk cek manual
+        report($e);
         $this->simpan(['ai_status' => 'gagal', 'perlu_cek_ai' => true]);
     }
 
@@ -87,6 +96,6 @@ class CheckPosterWithDetector implements ShouldQueue
 
     private function simpan(array $values): void
     {
-        DB::table('karya')->where('id', $this->karyaId)->update($values);
+        Karya::find($this->karyaId)?->update($values);
     }
 }

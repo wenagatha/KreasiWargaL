@@ -2,7 +2,7 @@
 
 namespace App\Providers;
 
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -21,20 +21,20 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        View::composer(['layouts.public', 'layouts.participant', 'public.*', 'participant.*'], function ($view): void {
-            $attributes = request()->attributes;
+        View::composer(['layouts.public', 'layouts.participant', 'layouts.panitia', 'public.*', 'participant.*', 'panitia.*'], function ($view): void {
+            $user = Auth::user();
+            $view->with([
+                'authUser' => $user,
+                'unreadCount' => $user ? $user->notifikasi()->where('dibaca', false)->count() : 0,
+            ]);
+        });
 
-            if (! $attributes->has('kreasiwarga.shared')) {
-                $id = session('uid');
-                $user = $id ? DB::table('pengguna')->where('id', $id)->where('role', 'peserta')->first() : null;
-
-                $attributes->set('kreasiwarga.shared', [
-                    'authUser' => $user,
-                    'unreadCount' => $user ? DB::table('notifikasi')->where('pengguna_id', $user->id)->where('dibaca', 0)->count() : 0,
-                ]);
-            }
-
-            $view->with($attributes->get('kreasiwarga.shared'));
+        View::composer('layouts.public', function ($view): void {
+            $user = Auth::user();
+            $view->with(
+                'publicNotifications',
+                $user ? $user->notifikasi()->latest()->limit(4)->get() : collect(),
+            );
         });
     }
 }

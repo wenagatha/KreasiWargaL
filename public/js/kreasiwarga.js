@@ -41,4 +41,86 @@
       if (menu) { menu.removeAttribute('open'); }
     });
   });
+
+  // Popover notifikasi pada Beranda peserta.
+  document.querySelectorAll('[data-notification-popover]').forEach(function (popover) {
+    var toggle = popover.querySelector('[data-notification-toggle]');
+    var sheet = popover.querySelector('[data-notification-sheet]');
+
+    if (!toggle || !sheet) { return; }
+
+    function closePopover() {
+      sheet.hidden = true;
+      toggle.setAttribute('aria-expanded', 'false');
+    }
+
+    toggle.addEventListener('click', function () {
+      var willOpen = sheet.hidden;
+      sheet.hidden = !willOpen;
+      toggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+
+    document.addEventListener('click', function (event) {
+      if (!popover.contains(event.target)) { closePopover(); }
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') { closePopover(); }
+    });
+  });
+
+  // Slider ilustrasi hero: tiga foto, berganti otomatis, dan dapat dipilih manual.
+  document.querySelectorAll('[data-hero-slider]').forEach(function (slider) {
+    var slides = Array.from(slider.querySelectorAll('[data-hero-slide]'));
+    var dots = Array.from(slider.querySelectorAll('[data-hero-dot]'));
+    var activeIndex = 0;
+    var timer;
+
+    if (slides.length !== 3 || dots.length !== 3) { return; }
+
+    function showSlide(index) {
+      activeIndex = index;
+      slides.forEach(function (slide, slideIndex) {
+        var active = slideIndex === index;
+        slide.classList.toggle('is-active', active);
+        slide.setAttribute('aria-hidden', active ? 'false' : 'true');
+      });
+      dots.forEach(function (dot, dotIndex) {
+        var active = dotIndex === index;
+        dot.classList.toggle('is-active', active);
+        if (active) {
+          dot.setAttribute('aria-current', 'true');
+        } else {
+          dot.removeAttribute('aria-current');
+        }
+      });
+    }
+
+    function stopSlider() {
+      window.clearInterval(timer);
+    }
+
+    function startSlider() {
+      stopSlider();
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { return; }
+      timer = window.setInterval(function () {
+        showSlide((activeIndex + 1) % slides.length);
+      }, 4500);
+    }
+
+    dots.forEach(function (dot, index) {
+      dot.addEventListener('click', function () {
+        showSlide(index);
+        startSlider();
+      });
+    });
+
+    slider.addEventListener('mouseenter', stopSlider);
+    slider.addEventListener('mouseleave', startSlider);
+    slider.addEventListener('focusin', stopSlider);
+    slider.addEventListener('focusout', startSlider);
+
+    showSlide(0);
+    startSlider();
+  });
 })();

@@ -14,26 +14,41 @@
         Karya warga,<br>
         <span class="squiggle o">dipajang<svg style="color:var(--yellow)"><use href="#i-squiggle"/></svg></span> bersama.
       </h1>
-      <p class="lead rise d2">KreasiWarga mempertemukan warga dan panitia dalam satu tempat. Daftar lomba poster, unggah karyamu, dan pantau proses verifikasinya — semua dari lingkunganmu sendiri.</p>
+      <p class="lead rise d2">{{ $lomba['deskripsi'] }}</p>
       <div class="cta rise d3">
-        <x-button :href="route('competitions.index')">Jelajahi Kompetisi <x-icon name="arrow" /></x-button>
+        <x-button :href="$authUser ? route('karya.upload') : route('signup')">Ikut lomba <x-icon name="arrow" /></x-button>
         <x-button :href="route('gallery.index')" variant="secondary">Lihat Galeri Karya</x-button>
       </div>
       <div class="hero-stats rise d4">
-        <div><strong>{{ number_format($stats['competitions'], 0, ',', '.') }}</strong>kompetisi tersedia</div>
-        <div><strong>{{ number_format($stats['registrations'], 0, ',', '.') }}</strong>pendaftaran masuk</div>
+        <div><strong>1</strong>lomba aktif</div>
+        <div><strong>{{ number_format($stats['participants'], 0, ',', '.') }}</strong>peserta</div>
         <div><strong>{{ number_format($stats['works'], 0, ',', '.') }}</strong>karya terkumpul</div>
       </div>
     </div>
-    <div class="hero-art rise d2">
+    <div class="hero-art rise d2" data-hero-slider role="region" aria-label="Galeri ilustrasi KreasiWarga">
       <span class="sticker s1">Gratis ikut!</span>
-      <img src="{{ asset('images/kreasiwarga/hero.jpg') }}" width="1400" height="764" alt="Ilustrasi warga dari berbagai usia memegang poster karya bersama di depan gapura RT/RW">
+      <div class="hero-slide is-active" data-hero-slide aria-hidden="false">
+        <img src="{{ asset('images/kreasiwarga/hero.jpg') }}" width="1400" height="764" alt="Ilustrasi warga dari berbagai usia memegang poster karya bersama di depan gapura RT/RW">
+      </div>
+      <div class="hero-slide" data-hero-slide aria-hidden="true">
+        <img src="{{ asset('images/kreasiwarga/poster-2.jpg') }}" width="768" height="1024" alt="Ilustrasi warga bergotong royong membangun rumah adat" loading="lazy">
+      </div>
+      <div class="hero-slide" data-hero-slide aria-hidden="true">
+        <img src="{{ asset('images/kreasiwarga/poster-3.jpg') }}" width="768" height="1024" alt="Ilustrasi warga merayakan kemerdekaan bersama" loading="lazy">
+      </div>
+      <div class="hero-dots" aria-label="Pilih ilustrasi">
+        <button type="button" class="is-active" data-hero-dot aria-label="Tampilkan ilustrasi 1" aria-current="true"></button>
+        <button type="button" data-hero-dot aria-label="Tampilkan ilustrasi 2"></button>
+        <button type="button" data-hero-dot aria-label="Tampilkan ilustrasi 3"></button>
+      </div>
     </div>
   </div>
 </section>
 
 <section class="band" id="cara-ikut" aria-labelledby="how-title">
   <svg class="doodle" width="140" height="80" style="right:4%;top:28px;color:var(--yellow)" aria-hidden="true"><use href="#i-curly"/></svg>
+  <svg class="doodle env-star" width="54" height="54" aria-hidden="true"><use href="#i-star"/></svg>
+  <svg class="doodle env-spark" width="42" height="42" aria-hidden="true"><use href="#i-spark"/></svg>
   <div class="wrap">
     <span class="eyebrow" style="color:var(--yellow)">Cara ikut</span>
     <h2 id="how-title" style="margin-top:8px">Empat langkah, dari ide ke panggung.</h2>
@@ -67,72 +82,51 @@
   </div>
 </section>
 
-<section class="s" aria-labelledby="comp-title">
+<section class="s landing-competitions" aria-labelledby="competitions-title">
   <div class="wrap">
     <div class="shead">
       <div>
         <span class="eyebrow">Sedang berlangsung</span>
-        <h2 id="comp-title">Kompetisi pilihan</h2>
-        <p>Lomba yang sedang membuka pendaftaran.</p>
+        <h2 id="competitions-title">Kompetisi pilihan</h2>
+        <p>Lomba yang sedang membuka pendaftaran dan yang akan segera dimulai.</p>
       </div>
-      <x-button :href="route('competitions.index')" variant="secondary" small>Semua kompetisi <x-icon name="arrow" /></x-button>
+      @if (count($competitions) > 1)
+        <x-button variant="secondary">Semua kompetisi <x-icon name="arrow" /></x-button>
+      @endif
     </div>
-    @if ($featured->isEmpty())
-      <x-empty-state title="Belum ada kompetisi" text="Panitia belum membuka lomba. Silakan cek lagi nanti." />
-    @else
-      <div class="comp-grid">
-        @foreach ($featured as $competition)
-          <x-competition-card :competition="$competition" />
-        @endforeach
-      </div>
-    @endif
-  </div>
-</section>
-
-<section class="s showcase" aria-labelledby="show-title">
-  <div class="wrap">
-    <div class="shead">
-      <div>
-        <span class="eyebrow">Galeri warga</span>
-        <h2 id="show-title">Dinding karya warga</h2>
-        <p>Karya terbaik dari kompetisi, dibuat oleh tetangga-tetangga kita sendiri.</p>
-      </div>
-      <x-button :href="route('gallery.index')" variant="ghost">Buka galeri lengkap</x-button>
-    </div>
-    <div class="wall">
-      @foreach ($works as $i => $work)
-        <x-artwork-card :work="$work" :tilt="$i" />
-      @endforeach
-      <div class="quote-card">
-        <p>{{ $works->isEmpty() ? 'Dinding ini menunggu karya pertamamu.' : 'Karyamu bisa jadi yang berikutnya di dinding ini.' }}</p>
-        <x-button :href="route('competitions.index')" variant="secondary" small>Ikut kompetisi <x-icon name="arrow" /></x-button>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="s" aria-labelledby="ann-title">
-  <div class="wrap">
-    <div class="shead">
-      <div>
-        <span class="eyebrow">Kabar terbaru</span>
-        <h2 id="ann-title">Pengumuman</h2>
-        <p>Jadwal, hasil lomba, dan informasi dari panitia.</p>
-      </div>
-      <x-button :href="route('announcements.index')" variant="secondary" small>Semua pengumuman <x-icon name="arrow" /></x-button>
-    </div>
-    <div class="panel">
-      @forelse ($announcements as $item)
-        <article @class(['ann', 'pinned' => $item->disematkan])>
-          <div class="date" aria-hidden="true"><small>{{ $item->tanggal->translatedFormat('M') }}</small><b>{{ $item->tanggal->format('d') }}</b></div>
-          <div>
-            <h3><a href="{{ route('announcements.index') }}">{{ $item->judul }}</a></h3>
-            <p>{{ \Illuminate\Support\Str::limit($item->isi, 160) }}</p>
+    <div class="comp-grid">
+      @foreach ($competitions as $competition)
+        @if ($competition['is_open'])
+          <a href="{{ $authUser ? route('lomba.register', $competition['slug']) : route('signup') }}" class="comp landing-comp is-open" aria-label="Daftar lomba {{ $competition['nama'] }}">
+        @else
+          <div class="comp landing-comp">
+        @endif
+          <div class="cover">
+            <img src="{{ asset($competition['gambar']) }}" width="768" height="1024" alt="Ilustrasi poster lomba {{ $competition['nama'] }}" loading="lazy">
+            <span class="badge {{ $competition['status_class'] }}">{{ $competition['status'] }}</span>
           </div>
-        </article>
-      @empty
-        <div class="panel-b"><x-empty-state title="Belum ada pengumuman" text="Pengumuman dari panitia akan muncul di sini." /></div>
-      @endforelse
+          <div class="body">
+            <div class="meta">
+              <span><x-icon name="cal" />{{ $competition['date_label'] }}</span>
+              @if ($competition['show_scope'])
+                <span><x-icon name="pin" />{{ $competition['lingkup'] }}</span>
+              @else
+                <span><x-icon name="users" />{{ $competition['peserta'] }} peserta</span>
+              @endif
+            </div>
+            <span class="cat">{{ $competition['kategori'] }}</span>
+            <h3>{{ $competition['nama'] }}</h3>
+            <p>{{ $competition['deskripsi'] }}</p>
+            @if ($competition['is_open'])
+              <span class="landing-comp-action">Ikuti lomba <x-icon name="arrow" /></span>
+            @endif
+          </div>
+        @if ($competition['is_open'])
+          </a>
+        @else
+          </div>
+        @endif
+      @endforeach
     </div>
   </div>
 </section>
@@ -142,7 +136,7 @@
     <div class="cta-box">
       <svg class="doodle" width="60" height="60" style="right:30%;top:16px;color:var(--yellow)" aria-hidden="true"><use href="#i-spark"/></svg>
       <h2 id="cta-title">Punya ide? Lingkunganmu menunggu karyamu.</h2>
-      <x-button :href="$authUser ? route('submit.choose') : route('signup')" variant="secondary">Daftar &amp; ikut lomba <x-icon name="arrow" /></x-button>
+      <x-button :href="$authUser ? route('karya.upload') : route('signup')" variant="secondary">Daftar &amp; ikut lomba <x-icon name="arrow" /></x-button>
     </div>
   </div>
 </section>

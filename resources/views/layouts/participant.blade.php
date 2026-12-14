@@ -2,8 +2,7 @@
 
 @section('body')
 @php
-    $initials = collect(preg_split('/\s+/', trim($authUser->nama_depan.' '.($authUser->nama_belakang ?? ''))))->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('');
-    $fullName = trim($authUser->nama_depan.' '.($authUser->nama_belakang ?? ''));
+    $initials = collect(preg_split('/\s+/', trim($authUser->name)))->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('');
 @endphp
 <div class="app">
   <aside class="side" aria-label="Menu peserta">
@@ -11,18 +10,12 @@
     <nav>
       <p class="grp">Menu peserta</p>
       <ul>
-        <li><a href="{{ route('dashboard') }}" @if (request()->routeIs('dashboard')) aria-current="page" @endif><x-icon name="home" />Ringkasan</a></li>
-        <li><a href="{{ route('my-competitions') }}" @if (request()->routeIs('my-competitions')) aria-current="page" @endif><x-icon name="flag" />Kompetisi Saya</a></li>
-        <li><a href="{{ route('submit.choose') }}" @if (request()->routeIs('submit.choose', 'registration.*', 'work.*')) aria-current="page" @endif><x-icon name="upload" />Kirim Karya</a></li>
-        <li><a href="{{ route('submissions') }}" @if (request()->routeIs('submissions')) aria-current="page" @endif><x-icon name="folder" />Riwayat Karya</a></li>
-        <li><a href="{{ route('announcements.index') }}" @if (request()->routeIs('announcements.*')) aria-current="page" @endif><x-icon name="megaphone" />Pengumuman</a></li>
-        <li><a href="{{ route('account.notifications') }}" @if (request()->routeIs('account.notifications')) aria-current="page" @endif><x-icon name="bell" />Notifikasi @if ($unreadCount)<span class="count">{{ $unreadCount }}</span>@endif</a></li>
-        <li><a href="{{ route('profile') }}" @if (request()->routeIs('profile')) aria-current="page" @endif><x-icon name="user" />Profil</a></li>
-        <li><a href="{{ route('gallery.index') }}"><x-icon name="eye" />Galeri Karya</a></li>
-        <li><a href="{{ route('competitions.index') }}"><x-icon name="trophy" />Semua Kompetisi</a></li>
-        <li>
-          <form method="post" action="{{ route('logout') }}">@csrf<button type="submit" class="logout"><x-icon name="logout" />Keluar</button></form>
-        </li>
+        <li><a href="{{ route('beranda') }}" @if (request()->routeIs('beranda')) aria-current="page" @endif><x-icon name="flag" />Kompetisi pilihan</a></li>
+        @if (request()->routeIs('lomba.register'))
+          <li class="subnav-item"><a href="{{ route('lomba.register', request()->route('competition')) }}" aria-current="page"><x-icon name="file" />Form Pendaftaran</a></li>
+        @endif
+        <li><a href="{{ route('participant.profile') }}"><x-icon name="user" />Edit Profil</a></li>
+        <li><a href="{{ route('participant.history') }}"><x-icon name="folder" />Riwayat</a></li>
       </ul>
     </nav>
     <div class="help">
@@ -33,15 +26,43 @@
 
   <div style="min-width:0">
     <header class="topbar">
-      <form class="search" method="get" action="{{ route('competitions.index') }}" role="search">
-        <label for="q" class="sr-only">Cari kompetisi</label>
-        <x-icon name="search" />
-        <input id="q" name="q" class="input" type="search" placeholder="Cari kompetisi…" value="{{ request()->routeIs('competitions.index') ? request('q') : '' }}">
-      </form>
       <div class="right">
-        <a class="iconbtn" href="{{ route('account.notifications') }}" aria-label="Notifikasi{{ $unreadCount ? ', '.$unreadCount.' belum dibaca' : '' }}"><x-icon name="bell" />@if ($unreadCount)<span class="pip"></span>@endif</a>
-        <a class="avatar" href="{{ route('profile') }}" aria-label="Profil {{ $fullName }}">{{ $initials }}</a>
-        <div class="who"><b>{{ $fullName }}</b>{{ $authUser->email }}</div>
+        @if ($showNotificationPopover ?? false)
+          <div class="notification-popover" data-notification-popover>
+            <button type="button" class="iconbtn" aria-label="Notifikasi" aria-expanded="false" data-notification-toggle>
+              <x-icon name="bell" />
+              @if ($unreadCount)<span class="pip"></span>@endif
+            </button>
+            <div class="notification-sheet" data-notification-sheet hidden>
+              <div class="notification-sheet-head">
+                <h2>Notifikasi</h2>
+                <a href="{{ route('participant.notifications') }}">Lihat semua</a>
+              </div>
+              @forelse ($notifications as $notification)
+                <article>
+                  <p>{{ $notification->pesan }}</p>
+                  <small>{{ $notification->created_at->diffForHumans() }}</small>
+                </article>
+              @empty
+                <p class="muted">Belum ada notifikasi.</p>
+              @endforelse
+              @if ($notifications->isNotEmpty())
+                <form method="post" action="{{ route('participant.notifications.read') }}">
+                  @csrf
+                  <button type="submit" class="notification-read">Tandai semua dibaca</button>
+                </form>
+              @endif
+            </div>
+          </div>
+        @endif
+        <a class="avatar" href="{{ route('participant.profile') }}" aria-label="Profil {{ $authUser->name }}">
+          @if ($authUser->foto_profil)
+            <img src="{{ route('profil.foto', $authUser) }}" width="40" height="40" alt="Foto profil {{ $authUser->name }}" loading="lazy">
+          @else
+            {{ $initials }}
+          @endif
+        </a>
+        <div class="who"><b>{{ $authUser->name }}</b>{{ $authUser->email }}</div>
       </div>
     </header>
 

@@ -1,9 +1,9 @@
 @props(['work', 'tilt' => 1])
 <figure class="polaroid t{{ ($tilt % 3) + 1 }}">
   <span class="tape" aria-hidden="true"></span>
-  @if ($work->has_rank)<span class="win">{{ $work->peringkat }}</span>@endif
-  <a href="{{ route('gallery.show', $work->id) }}" aria-label="Lihat karya {{ $work->judul }}">
-    <img src="{{ route('gallery.image', $work->id) }}" alt="Poster “{{ $work->judul }}” karya {{ $work->nama_peserta }}" loading="lazy">
+  @if ($work->peringkat)<span class="win">{{ $work->peringkat }}</span>@endif
+  <a href="{{ route('gallery.show', $work) }}" aria-label="Lihat karya {{ $work->judul }}">
+    <img src="{{ route('karya.poster', $work) }}" alt="Poster “{{ $work->judul }}” karya {{ $work->nama_peserta }}" loading="lazy">
   </a>
-  <figcaption class="cap"><b>{{ $work->judul }}</b>{{ $work->nama_peserta }} · {{ $work->asal }}</figcaption>
+  <figcaption class="cap"><b>{{ $work->judul }}</b>{{ $work->nama_peserta }}</figcaption>
 </figure>

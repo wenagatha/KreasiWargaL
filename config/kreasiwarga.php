@@ -1,79 +1,61 @@
 <?php
 
+$lomba = [
+    'slug' => 'lingkunganku-bersih-wargaku-sehat',
+    'nama' => 'Lingkunganku Bersih, Wargaku Sehat',
+    'tagline' => 'Ajak tetangga peduli kebersihan lewat poster yang mudah diingat.',
+    'deskripsi' => 'Rancang poster yang mengajak warga menjaga kebersihan lingkungan: buang sampah pada tempatnya, kerja bakti rutin, dan merawat selokan.',
+    'kategori' => 'Poster digital',
+    'gambar' => 'images/kreasiwarga/poster-1.jpg',
+    'buka_pendaftaran' => null,
+    'lingkup' => 'Semua RT',
+    'ketentuan' => [
+        'Peserta adalah warga RT/RW.',
+        'Satu peserta mengirim satu poster.',
+        'Format file JPG, JPEG, atau PNG dengan ukuran maksimal 10 MB.',
+        'Karya harus orisinal buatan sendiri.',
+    ],
+    'batas_pendaftaran' => '2026-12-20 23:59:00',
+];
+
 return [
     /*
-     | Folder berkas unggahan (di luar direktori publik). Nilai bawaan dan nama
-     | env lama (KEMENHAM_UPLOAD_PATH) sengaja dipertahankan agar berkas yang
-     | sudah diunggah sebelumnya tetap ditemukan.
+     | Folder berkas unggahan (di luar direktori publik). Nilai bawaan disimpan
+     | di storage aplikasi, sementara nama env lama (KEMENHAM_UPLOAD_PATH)
+     | dipertahankan agar berkas lama tetap ditemukan.
      */
-    'upload_path' => env('KREASIWARGA_UPLOAD_PATH', env('KEMENHAM_UPLOAD_PATH', dirname(base_path(), 2).DIRECTORY_SEPARATOR.'kemenham-uploads')),
+    'upload_path' => env('KREASIWARGA_UPLOAD_PATH', env('KEMENHAM_UPLOAD_PATH', storage_path('app/uploads'))),
 
-    'status' => ['Terdaftar', 'Karya terkirim', 'Diverifikasi', 'Perlu revisi', 'Ditolak'],
+    'lomba' => $lomba,
 
-    'ai_policies' => [
-        'strict' => 'Karya buatan AI tidak diizinkan',
-        'assist' => 'AI boleh sebagai alat bantu, wajib diungkapkan',
+    'pilihan' => [
+        $lomba,
+        [
+            'slug' => 'semangat-gotong-royong-rw-05',
+            'nama' => 'Semangat Gotong Royong RW 05',
+            'tagline' => 'Rayakan kebersihan warga dalam satu karya visual yang hangat.',
+            'deskripsi' => 'Rancang poster yang mengajak warga RW 05 berpartisipasi dalam gotong royong, menjaga kebersihan, dan membangun lingkungan yang nyaman untuk semua.',
+            'kategori' => 'Poster cetak',
+            'gambar' => 'images/kreasiwarga/poster-2.jpg',
+            'buka_pendaftaran' => null,
+            'lingkup' => 'RW 05',
+            'batas_pendaftaran' => '2026-12-28 23:59:00',
+        ],
+        [
+            'slug' => 'pesta-rakyat-hari-jadi-kampung',
+            'nama' => 'Pesta Rakyat & Hari Jadi Kampung',
+            'tagline' => 'Rancang poster acara tahunan untuk dipasang di seluruh kampung.',
+            'deskripsi' => 'Rancang poster acara tahunan yang menampilkan semangat kebersamaan warga, suasana perayaan, serta ajakan untuk hadir dan berpartisipasi.',
+            'kategori' => 'Poster digital',
+            'gambar' => 'images/kreasiwarga/poster-3.jpg',
+            'buka_pendaftaran' => '2027-01-05 00:00:00',
+            'lingkup' => 'Semua RT',
+            'batas_pendaftaran' => '2027-01-20 23:59:00',
+        ],
     ],
 
-    'poster_formats' => ['jpg', 'jpeg', 'png', 'pdf'],
+    'poster_formats' => ['jpg', 'jpeg', 'png'],
     'poster_max_kb' => 10240,
-
-    /*
-     | Katalog kompetisi. Kuncinya harus sama dengan kolom `lomba.kode`.
-     | Tanggal tutup pendaftaran dibaca dari `lomba.batas_daftar`.
-     | Isi di bawah adalah contoh dari desain; ubah sesuai lomba sebenarnya.
-     */
-    'competitions' => [
-        'lingkunganku-bersih' => [
-            'name' => 'Lingkunganku Bersih, Wargaku Sehat',
-            'short_name' => 'Lingkunganku Bersih',
-            'category' => 'Poster Digital',
-            'scope' => 'Semua RT/RW',
-            'cover' => 'images/kreasiwarga/poster-1.jpg',
-            'tagline' => 'Ajak tetangga peduli kebersihan lewat poster yang mudah diingat.',
-            'description' => 'Rancang poster yang mengajak warga menjaga kebersihan lingkungan: buang sampah pada tempatnya, kerja bakti rutin, dan merawat selokan. Poster terbaik dipajang di papan informasi RT/RW.',
-            'ai_policy' => 'strict',
-            'rules' => [
-                'Peserta adalah warga RT/RW, individu atau kelompok (maksimal 3 orang).',
-                'Satu pendaftaran mengirim satu poster.',
-                'Format file JPG, PNG, atau PDF dengan ukuran maksimal 10 MB.',
-                'Disarankan rasio A3/A4 tegak dengan resolusi minimal 300 dpi.',
-                'Tanpa nama atau identitas peserta di dalam poster.',
-                'Karya harus orisinal buatan sendiri.',
-            ],
-        ],
-        'gotong-royong' => [
-            'name' => 'Semangat Gotong Royong RW 05',
-            'short_name' => 'Gotong Royong',
-            'category' => 'Poster Cetak',
-            'scope' => 'RW 05',
-            'cover' => 'images/kreasiwarga/poster-2.jpg',
-            'tagline' => 'Rayakan kebersamaan warga dalam satu karya visual yang hangat.',
-            'description' => 'Tuangkan semangat gotong royong warga RW 05 ke dalam satu poster yang hangat dan mudah dikenali, dari kerja bakti sampai ronda bersama.',
-            'ai_policy' => 'assist',
-            'rules' => [
-                'Peserta adalah warga RW 05, individu atau kelompok (maksimal 3 orang).',
-                'Satu pendaftaran mengirim satu poster.',
-                'Format file JPG, PNG, atau PDF dengan ukuran maksimal 10 MB.',
-                'AI boleh dipakai sebagai alat bantu, tetapi wajib diungkapkan kepada panitia.',
-                'Tanpa nama atau identitas peserta di dalam poster.',
-            ],
-        ],
-        'pesta-rakyat' => [
-            'name' => 'Pesta Rakyat & Hari Jadi Kampung',
-            'short_name' => 'Pesta Rakyat',
-            'category' => 'Poster Digital',
-            'scope' => 'Semua RT',
-            'cover' => 'images/kreasiwarga/poster-3.jpg',
-            'tagline' => 'Rancang poster acara tahunan untuk dipasang di seluruh gang.',
-            'description' => 'Buat poster acara tahunan Pesta Rakyat dan Hari Jadi Kampung. Poster terbaik akan dicetak dan dipasang di seluruh gang.',
-            'ai_policy' => 'strict',
-            'rules' => [
-                'Peserta adalah warga dari semua RT, individu atau kelompok (maksimal 3 orang).',
-                'Satu pendaftaran mengirim satu poster.',
-                'Format file JPG, PNG, atau PDF dengan ukuran maksimal 10 MB.',
-                'Karya harus orisinal buatan sendiri.',
-            ],
-        ],
-    ],
+    'profile_formats' => ['jpg', 'jpeg', 'png', 'webp'],
+    'profile_max_kb' => 2048,
 ];

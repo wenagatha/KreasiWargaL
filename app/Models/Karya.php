@@ -2,35 +2,66 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Karya extends Model
 {
+    use HasFactory;
+
     protected $table = 'karya';
 
-    public const CREATED_AT = 'dikirim_pada';
+    public const STATUS_MENUNGGU = 'menunggu';
 
-    public const UPDATED_AT = null;
+    public const STATUS_DITINJAU = 'ditinjau';
+
+    public const STATUS_DIVERIFIKASI = 'diverifikasi';
+
+    public const STATUS_DITOLAK = 'ditolak';
+
+    public const STATUSES = [
+        self::STATUS_MENUNGGU,
+        self::STATUS_DITINJAU,
+        self::STATUS_DIVERIFIKASI,
+        self::STATUS_DITOLAK,
+    ];
 
     protected $fillable = [
-        'pendaftaran_id',
+        'user_id',
+        'nama_peserta',
         'judul',
-        'file_pdf',
-        'file_word',
-        'file_kartu',
-        'file_pernyataan',
+        'deskripsi',
+        'file_poster',
+        'status',
+        'catatan_panitia',
+        'ai_skor',
+        'ai_jejak',
+        'ai_status',
+        'perlu_cek_ai',
+        'is_kandidat',
+        'peringkat',
+        'diumumkan_pada',
     ];
 
     protected function casts(): array
     {
         return [
-            'dikirim_pada' => 'datetime',
+            'ai_skor' => 'float',
+            'perlu_cek_ai' => 'boolean',
+            'is_kandidat' => 'boolean',
+            'peringkat' => 'integer',
+            'diumumkan_pada' => 'datetime',
         ];
     }
 
-    public function pendaftaran(): BelongsTo
+    public function user(): BelongsTo
     {
-        return $this->belongsTo(Pendaftaran::class, 'pendaftaran_id');
+        return $this->belongsTo(User::class);
+    }
+
+    public function isPemenang(): bool
+    {
+        return $this->peringkat !== null && $this->diumumkan_pada !== null;
     }
 }

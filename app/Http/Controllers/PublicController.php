@@ -2,65 +2,68 @@
 
 namespace App\Http\Controllers;
 
-use App\Support\CompetitionCatalog;
-use App\Support\Showcase;
-use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
+use App\Models\Karya;
+use App\Models\Pengumuman;
+use App\Models\User;
+use App\Support\BerkasStorage;
+use App\Support\LombaStatus;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class PublicController extends Controller
 {
     public function landing(): View
     {
-        $competitions = CompetitionCatalog::all();
-        $ready = Showcase::ready();
-        $works = $ready ? Showcase::galleryQuery()->limit(3)->get()->map(fn (object $row): object => Showcase::presentWork($row)) : collect();
-        $announcements = $ready
-            ? Showcase::announcementsQuery()->limit(3)->get()->map(function (object $row): object {
-                $row->tanggal = Carbon::parse($row->dibuat_pada);
-
-                return $row;
-            })
-            : collect();
+        $participantCount = Karya::count();
+        $competitions = collect(config('kreasiwarga.pilihan'))
+            ->map(fn (array $lomba): array => [
+                ...$lomba,
+                ...LombaStatus::resolve($lomba),
+                'peserta' => $participantCount,
+            ])
+            ->take(1)
+            ->all();
 
         return view('public.landing', [
-            'works' => $works,
-            'announcements' => $announcements,
-            'featured' => $competitions->take(3),
+            'works' => Karya::where('status', Karya::STATUS_DIVERIFIKASI)->latest()->limit(3)->get(),
+            'announcements' => Pengumuman::where('dipublikasi', true)->latest()->limit(3)->get(),
+            'lomba' => config('kreasiwarga.lomba'),
+            'competitions' => $competitions,
             'stats' => [
-                'competitions' => $competitions->count(),
-                'registrations' => DB::table('pendaftaran')->count(),
-                'works' => DB::table('karya')->count(),
+                'participants' => User::where('role', User::ROLE_PESERTA)->count(),
+                'works' => Karya::count(),
             ],
         ]);
     }
 
-    public function competitions(Request $request): View
+    public function winners(): View
     {
-        $search = trim((string) $request->query('q', ''));
-
-        return view('public.competitions.index', [
-            'competitions' => CompetitionCatalog::all($search),
-            'search' => $search,
+        return view('public.winners', [
+            'winners' => Karya::with('user')
+                ->whereNotNull('peringkat')
+                ->whereNotNull('diumumkan_pada')
+                ->orderBy('peringkat')
+                ->get(),
         ]);
     }
 
-    public function competition(string $category): View
+    public function poster(Karya $karya, BerkasStorage $storage): BinaryFileResponse
     {
-        $competition = CompetitionCatalog::find($category);
-        abort_unless($competition, 404);
+        $user = Auth::user();
+        abort_unless(
+            $karya->status === Karya::STATUS_DIVERIFIKASI
+                || ($user && ($user->id === $karya->user_id || $user->isPanitia())),
+            404,
+        );
 
-        $registration = null;
-        if ($user = $this->participant()) {
-            $registration = DB::table('pendaftaran as p')
-                ->leftJoin('karya as k', 'k.pendaftaran_id', '=', 'p.id')
-                ->where('p.pengguna_id', $user->id)
-                ->where('p.lomba_id', $competition->id)
-                ->select('p.id', 'p.status', 'k.id as karya_id')
-                ->first();
-        }
+        return $storage->stream($karya->file_poster);
+    }
 
-        return view('public.competitions.show', compact('competition', 'registration'));
+    public function profilePhoto(User $user, BerkasStorage $storage): BinaryFileResponse
+    {
+        abort_unless($user->foto_profil, 404);
+
+        return $storage->stream($user->foto_profil);
     }
 }

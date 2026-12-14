@@ -1,15 +1,10 @@
-@props(['status' => null, 'open' => null, 'hasWork' => true])
+@props(['status' => null])
 @php
-    if ($open !== null) {
-        [$class, $label] = $open ? ['b-open', 'Pendaftaran dibuka'] : ['b-closed', 'Pendaftaran ditutup'];
-    } else {
-        [$class, $label] = match ($status) {
-            'Diverifikasi' => ['b-ok', 'Terverifikasi'],
-            'Karya terkirim' => ['b-review', 'Ditinjau panitia'],
-            'Perlu revisi' => ['b-revisi', 'Perlu revisi'],
-            'Ditolak' => ['b-revisi', 'Ditolak'],
-            default => $hasWork ? ['b-review', $status] : ['b-draft', 'Belum ada poster'],
-        };
-    }
+    [$class, $label] = match ($status) {
+        'diverifikasi' => ['b-ok', 'Diverifikasi'],
+        'ditinjau' => ['b-review', 'Ditinjau'],
+        'ditolak' => ['b-revisi', 'Ditolak'],
+        default => ['b-draft', 'Menunggu'],
+    };
 @endphp
 <span {{ $attributes->class(['badge', $class]) }}>{{ $label }}</span>

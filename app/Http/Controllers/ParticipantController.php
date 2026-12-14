@@ -2,139 +2,183 @@
 
 namespace App\Http\Controllers;
 
-use App\Support\CompetitionCatalog;
+use App\Jobs\CheckPosterWithDetector;
+use App\Models\Karya;
+use App\Support\ActivityLog;
+use App\Support\BerkasStorage;
+use App\Support\LombaStatus;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;
 
 class ParticipantController extends Controller
 {
-    private const FINISHED_STATUSES = ['Diverifikasi', 'Ditolak'];
-
     public function dashboard(): View
     {
-        $user = $this->participant();
-        $registrations = CompetitionCatalog::registrationsFor((int) $user->id);
-        $revisions = $registrations->where('status', 'Perlu revisi')->values();
-        $withoutWork = $registrations->where('has_work', false)->where('status', 'Terdaftar')->values();
-
-        $deadline = $registrations
-            ->filter(fn (object $row): bool => $row->competition->deadline && $row->competition->open
-                && in_array($row->status, ['Terdaftar', 'Perlu revisi'], true))
-            ->sortBy(fn (object $row) => $row->competition->deadline)
-            ->first();
-
-        $remaining = null;
-        if ($deadline) {
-            $diff = now()->diff($deadline->competition->deadline);
-            $remaining = ['days' => $diff->days, 'hours' => $diff->h, 'minutes' => $diff->i];
-        }
+        $user = Auth::user();
+        $lomba = config('kreasiwarga.lomba');
+        $upcomingCompetition = collect(config('kreasiwarga.pilihan'))
+            ->map(fn (array $competition): array => [
+                ...$competition,
+                ...LombaStatus::resolve($competition),
+            ])
+            ->first(fn (array $competition): bool => $competition['status'] === 'Segera dibuka');
 
         return view('participant.dashboard', [
             'user' => $user,
-            'registrations' => $registrations,
-            'revisions' => $revisions,
-            'withoutWork' => $withoutWork,
-            'deadline' => $deadline,
-            'remaining' => $remaining,
-            'stats' => [
-                'joined' => $registrations->count(),
-                'active' => $registrations->reject(fn (object $row): bool => in_array($row->status, self::FINISHED_STATUSES, true))->count(),
-                'submitted' => $registrations->where('has_work', true)->count(),
-                'verified' => $registrations->where('status', 'Diverifikasi')->count(),
-                'revisions' => $revisions->count(),
+            'work' => $user->karya,
+            'notifications' => $user->notifikasi()->latest()->limit(4)->get(),
+            'history' => $user->riwayat()->latest()->limit(5)->get(),
+            'showNotificationPopover' => true,
+            'competitions' => [
+                [
+                    ...$lomba,
+                    ...LombaStatus::resolve($lomba),
+                    'peserta' => Karya::count(),
+                ],
             ],
-            'notifications' => DB::table('notifikasi')->where('pengguna_id', $user->id)->orderByDesc('id')->limit(4)->get(),
+            'upcomingCompetition' => $upcomingCompetition,
         ]);
     }
 
-    public function competitions(Request $request): View
+    public function showUpload(): View
     {
-        $user = $this->participant();
-        $registrations = CompetitionCatalog::registrationsFor((int) $user->id);
-        $filter = in_array($request->query('filter'), ['aktif', 'selesai'], true) ? $request->query('filter') : 'semua';
-
-        $visible = match ($filter) {
-            'aktif' => $registrations->reject(fn (object $row): bool => in_array($row->status, self::FINISHED_STATUSES, true)),
-            'selesai' => $registrations->filter(fn (object $row): bool => in_array($row->status, self::FINISHED_STATUSES, true)),
-            default => $registrations,
-        };
-
-        $joinedIds = $registrations->pluck('lomba_id')->all();
-        $available = CompetitionCatalog::all()
-            ->filter(fn (object $competition): bool => $competition->open && ! in_array($competition->id, $joinedIds, true))
-            ->values();
-
-        return view('participant.competitions', [
-            'registrations' => $visible->values(),
-            'counts' => [
-                'semua' => $registrations->count(),
-                'aktif' => $registrations->reject(fn (object $row): bool => in_array($row->status, self::FINISHED_STATUSES, true))->count(),
-                'selesai' => $registrations->filter(fn (object $row): bool => in_array($row->status, self::FINISHED_STATUSES, true))->count(),
-            ],
-            'filter' => $filter,
-            'available' => $available,
+        return view('participant.upload', [
+            'work' => Auth::user()->karya,
+            'lomba' => config('kreasiwarga.lomba'),
         ]);
     }
 
-    public function chooseCompetition(): View
+    public function showRegistration(string $competition): View
     {
-        $user = $this->participant();
-        $registrations = CompetitionCatalog::registrationsFor((int) $user->id)->keyBy('lomba_id');
+        $lomba = collect(config('kreasiwarga.pilihan'))
+            ->firstWhere('slug', $competition);
 
-        return view('participant.submit', [
-            'competitions' => CompetitionCatalog::all(),
-            'registrations' => $registrations,
+        abort_unless($lomba, 404);
+
+        return view('participant.upload', [
+            'work' => Auth::user()->karya,
+            'lomba' => $lomba,
         ]);
     }
 
-    public function submissions(Request $request): View
+    public function upload(Request $request, BerkasStorage $storage): RedirectResponse
     {
-        $user = $this->participant();
-        $works = CompetitionCatalog::registrationsFor((int) $user->id)->where('has_work', true)->values();
-        $filter = in_array($request->query('filter'), ['revisi', 'ditinjau', 'diverifikasi'], true) ? $request->query('filter') : 'semua';
-
-        $visible = match ($filter) {
-            'revisi' => $works->where('status', 'Perlu revisi'),
-            'ditinjau' => $works->where('status', 'Karya terkirim'),
-            'diverifikasi' => $works->where('status', 'Diverifikasi'),
-            default => $works,
-        };
-
-        return view('participant.submissions', [
-            'works' => $visible->values(),
-            'counts' => [
-                'semua' => $works->count(),
-                'revisi' => $works->where('status', 'Perlu revisi')->count(),
-                'ditinjau' => $works->where('status', 'Karya terkirim')->count(),
-                'diverifikasi' => $works->where('status', 'Diverifikasi')->count(),
-            ],
-            'filter' => $filter,
-            'revisionNotes' => $works->where('status', 'Perlu revisi')->filter(fn (object $row): bool => filled($row->catatan_admin))->values(),
+        $data = $request->validate([
+            'nama_peserta' => ['required', 'string', 'max:120'],
+            'judul' => ['required', 'string', 'max:200'],
+            'deskripsi' => ['required', 'string', 'max:2000'],
+            'poster' => ['required', 'file', 'mimes:jpg,jpeg,png', 'max:10240'],
         ]);
+
+        $user = Auth::user();
+        $work = $user->karya;
+        abort_if($work && $work->status !== Karya::STATUS_MENUNGGU, 403);
+
+        $relativePath = $storage->store($data['poster'], 'poster');
+        $attributes = [
+            'nama_peserta' => trim($data['nama_peserta']),
+            'judul' => trim($data['judul']),
+            'deskripsi' => trim($data['deskripsi']),
+            'file_poster' => $relativePath,
+            'status' => Karya::STATUS_MENUNGGU,
+            'catatan_panitia' => null,
+            'ai_skor' => null,
+            'ai_jejak' => '',
+            'ai_status' => 'menunggu',
+            'perlu_cek_ai' => false,
+            'is_kandidat' => false,
+            'peringkat' => null,
+            'diumumkan_pada' => null,
+        ];
+
+        if ($work) {
+            $oldPath = $work->file_poster;
+            $work->update($attributes);
+            $storage->delete($oldPath);
+        } else {
+            $work = $user->karya()->create($attributes);
+        }
+
+        ActivityLog::record($user, 'upload_karya', 'Mengunggah atau memperbarui karya.');
+        CheckPosterWithDetector::dispatch($work->id, $storage->absolutePath($relativePath));
+
+        return redirect()->route('beranda')->with('success', 'Karya berhasil dikirim.');
     }
 
     public function notifications(): View
     {
-        $user = $this->participant();
-
         return view('participant.notifications', [
-            'notifications' => DB::table('notifikasi')->where('pengguna_id', $user->id)->orderByDesc('id')->limit(100)->get()
-                ->map(function (object $row): object {
-                    $row->waktu = Carbon::parse($row->dibuat_pada);
-
-                    return $row;
-                }),
+            'notifications' => Auth::user()->notifikasi()->latest()->paginate(10),
         ]);
     }
 
     public function markNotificationsRead(): RedirectResponse
     {
-        $user = $this->participant();
-        DB::table('notifikasi')->where('pengguna_id', $user->id)->where('dibaca', 0)->update(['dibaca' => 1]);
+        Auth::user()->notifikasi()->where('dibaca', false)->update(['dibaca' => true]);
 
-        return redirect()->route('account.notifications')->with('success', 'Semua notifikasi ditandai sudah dibaca.');
+        return redirect()->route('participant.notifications')->with('success', 'Semua notifikasi ditandai sudah dibaca.');
+    }
+
+    public function history(): View
+    {
+        return view('participant.history', [
+            'history' => Auth::user()->riwayat()->latest()->paginate(10),
+        ]);
+    }
+
+    public function showProfile(): View
+    {
+        return view('participant.profile', ['user' => Auth::user()]);
+    }
+
+    public function updateProfile(Request $request, BerkasStorage $storage): RedirectResponse
+    {
+        $user = Auth::user();
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email', 'max:120', 'unique:users,email,'.$user->id],
+            'foto' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ]);
+
+        $attributes = [
+            'name' => trim($data['name']),
+            'email' => mb_strtolower(trim($data['email'])),
+        ];
+
+        if ($request->hasFile('foto')) {
+            $oldPhoto = $user->foto_profil;
+            $attributes['foto_profil'] = $storage->store($data['foto'], 'foto');
+            $user->update($attributes);
+            if ($oldPhoto) {
+                $storage->delete($oldPhoto);
+            }
+        } else {
+            $user->update($attributes);
+        }
+
+        ActivityLog::record($user, 'ubah_profil', 'Memperbarui profil.');
+
+        return redirect()->route('participant.profile')->with('success', 'Profil berhasil diperbarui.');
+    }
+
+    public function updatePassword(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'password_lama' => ['required', 'string'],
+            'password_baru' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $user = Auth::user();
+        if (! Hash::check($data['password_lama'], $user->password)) {
+            return back()->withErrors(['password_lama' => 'Kata sandi lama salah.']);
+        }
+
+        $user->update(['password' => $data['password_baru']]);
+        ActivityLog::record($user, 'ubah_profil', 'Mengubah kata sandi.');
+
+        return redirect()->route('participant.profile')->with('success', 'Kata sandi berhasil diperbarui.');
     }
 }
