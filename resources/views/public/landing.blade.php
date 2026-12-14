@@ -82,6 +82,33 @@
   </div>
 </section>
 
+<section class="s showcase" aria-labelledby="wall-title">
+  <div class="wrap">
+    <div class="shead">
+      <div>
+        <span class="eyebrow">Galeri warga</span>
+        <h2 id="wall-title">Dinding karya warga</h2>
+        <p>Karya yang sudah diverifikasi panitia.</p>
+      </div>
+      @if ($works->isNotEmpty())
+        <x-button :href="route('gallery.index')" variant="secondary">Lihat semua karya <x-icon name="arrow" /></x-button>
+      @endif
+    </div>
+
+    @if ($works->isEmpty())
+      <x-empty-state title="Belum ada karya di galeri" text="Karya terverifikasi akan tampil di sini setelah dipilih panitia.">
+        <x-button :href="$authUser ? route('karya.upload') : route('signup')" small>Ikut kompetisi</x-button>
+      </x-empty-state>
+    @else
+      <div class="wall">
+        @foreach ($works as $i => $work)
+          <x-artwork-card :work="$work" :tilt="$i" />
+        @endforeach
+      </div>
+    @endif
+  </div>
+</section>
+
 <section class="s landing-competitions" aria-labelledby="competitions-title">
   <div class="wrap">
     <div class="shead">
