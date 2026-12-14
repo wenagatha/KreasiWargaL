@@ -18,6 +18,36 @@
         <h2>{{ $work->judul }}</h2>
         <p>{{ $work->deskripsi }}</p>
       </div>
+    {{-- Hasil Deteksi AI --}}
+    <div class="panel">
+      <div class="panel-b">
+        <h3>Hasil Deteksi AI</h3>
+
+        <p>
+          Status Deteksi:
+          <strong>{{ ucfirst($work->ai_status ?? 'menunggu') }}</strong>
+        </p>
+
+        <p>
+          AI Confidence:
+          <strong>
+            @if ($work->ai_status === 'selesai' && $work->ai_skor !== null)
+              {{ number_format($work->ai_skor * 100, 2) }}%
+            @else
+              Belum tersedia
+            @endif
+          </strong>
+        </p>
+
+        <p>
+          Perlu Pemeriksaan Manual:
+          <strong>{{ $work->perlu_cek_ai ? 'Ya' : 'Tidak' }}</strong>
+        </p>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-b">
+        <form method="post" action="{{ route('panitia.karya.status',$work) }}" class="form-stack">
     </div>
     <div class="panel">
       <div class="panel-b">
