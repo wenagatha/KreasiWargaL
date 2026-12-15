@@ -19,11 +19,24 @@
         <x-button :href="$authUser ? route('karya.upload') : route('signup')">Ikut lomba <x-icon name="arrow" /></x-button>
         <x-button :href="route('gallery.index')" variant="secondary">Lihat Galeri Karya</x-button>
       </div>
-      <div class="hero-stats rise d4">
-        <div><strong>1</strong>lomba aktif</div>
-        <div><strong>{{ number_format($stats['participants'], 0, ',', '.') }}</strong>peserta</div>
-        <div><strong>{{ number_format($stats['works'], 0, ',', '.') }}</strong>karya terkumpul</div>
+
+    <div class="hero-stats rise d4">
+      <div class="hero-stat-card">
+        <strong>1</strong>
+        <span>Lomba aktif</span>
       </div>
+    
+      <div class="hero-stat-card">
+        <strong>{{ number_format($stats['participants'], 0, ',', '.') }}</strong>
+        <span>Total peserta</span>
+      </div>
+    
+      <div class="hero-stat-card">
+        <strong>{{ number_format($stats['works'], 0, ',', '.') }}</strong>
+        <span>Karya terkumpul</span>
+      </div>
+    </div>
+    
     </div>
     <div class="hero-art rise d2" data-hero-slider role="region" aria-label="Galeri ilustrasi KreasiWarga">
       <span class="sticker s1">Gratis ikut!</span>

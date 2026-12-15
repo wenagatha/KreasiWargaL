@@ -164,16 +164,84 @@
   .hero-dots{position:absolute;left:50%;bottom:14px;z-index:3;display:flex;gap:8px;transform:translateX(-50%)}
   .hero-dots button{width:10px;height:10px;border:2px solid var(--navy);border-radius:50%;background:var(--white);box-shadow:0 1px 0 var(--navy);transition:transform .15s, background .15s}
   .hero-dots button.is-active{background:var(--orange);transform:scale(1.25)}
-  .hero-stats{display:flex;flex-wrap:wrap;gap:22px;margin-top:30px;font-size:13px;color:var(--navy-soft)}
-  .hero-stats strong{display:block;font-family:var(--font-head);font-size:26px;color:var(--navy)}
+
+    .hero-stats{
+      display:grid;
+      grid-template-columns:repeat(3, minmax(0, 1fr));
+      gap:12px;
+      margin-top:30px;
+    }
+    
+    .hero-stat-card{
+      display:flex;
+      flex-direction:column;
+      justify-content:center;
+      gap:5px;
+      min-width:0;
+      padding:15px 14px;
+      background:var(--white);
+      border:1.5px solid var(--navy);
+      border-radius:14px;
+      box-shadow:0 3px 0 rgba(35, 48, 72, .12);
+    }
+    
+    .hero-stat-card strong{
+      display:block;
+      font-family:var(--font-head);
+      font-size:clamp(22px, 2.2vw, 29px);
+      line-height:1.1;
+      font-weight:800;
+      color:var(--navy);
+    }
+    
+    .hero-stat-card span{
+      font-size:12px;
+      line-height:1.4;
+      color:var(--navy-soft);
+    }
+    
+    @media (max-width:480px){
+      .hero-stats{
+        gap:8px;
+      }
+  
+      .hero-stat-card{
+        padding:12px 9px;
+      }
+  
+      .hero-stat-card span{
+        font-size:11px;
+      }
+    }
+
   .hero .sticker.s1{position:absolute;top:14px;right:16px;z-index:2}
-  @media (min-width:980px){
-    .hero{min-height:calc(100vh - 68px)}
-    .hero-grid{grid-template-columns:5fr 6fr;min-height:calc(100vh - 124px);align-items:center}
-    .hero-copy{padding-bottom:0;align-self:center}
-    .hero-art{height:64vh;min-height:620px;max-height:720px;align-self:center}
-    .hero-art{aspect-ratio:auto}
+
+@media (min-width:980px){
+  .hero{
+    min-height:0;
+    padding:48px 0 64px;
   }
+
+  .hero-grid{
+    grid-template-columns:5fr 6fr;
+    min-height:0;
+    align-items:center;
+  }
+
+  .hero-copy{
+    padding-bottom:0;
+    align-self:center;
+  }
+
+  .hero-art{
+    height:64vh;
+    min-height:620px;
+    max-height:720px;
+    align-self:center;
+    aspect-ratio:auto;
+  }
+}
+
   @media (prefers-reduced-motion:reduce){.hero-slide{transition:none}}
 
   /* ---------- Orange band: How it works ---------- */
