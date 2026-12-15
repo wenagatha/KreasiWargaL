@@ -120,6 +120,9 @@
             <span class="badge {{ $competition['status_class'] }}">{{ $competition['status'] }}</span>
           </div>
           <div class="body">
+            <span class="cat">{{ $competition['kategori'] }}</span>
+            <h3>{{ $competition['nama'] }}</h3>
+            <p>{{ $competition['deskripsi'] }}</p>
             <div class="meta">
               <span><x-icon name="cal" />{{ $competition['date_label'] }}</span>
               @if ($competition['show_scope'])
@@ -128,12 +131,6 @@
                 <span><x-icon name="users" />{{ $competition['peserta'] }} peserta</span>
               @endif
             </div>
-            <span class="cat">{{ $competition['kategori'] }}</span>
-            <h3>{{ $competition['nama'] }}</h3>
-            <p>{{ $competition['deskripsi'] }}</p>
-            @if ($competition['is_open'])
-              <span class="landing-comp-action">Ikuti lomba <x-icon name="arrow" /></span>
-            @endif
           </div>
         @if ($competition['is_open'])
           </a>

@@ -8,104 +8,87 @@
     eyebrow="Kelola Lomba"
     title="Tambah lomba"
     text="Isi informasi kompetisi yang ingin diselenggarakan."
-/>
+>
+    <x-slot:actions>
+        <a href="{{ route('panitia.lomba.index') }}" class="btn">Batal</a>
+        <button type="submit" form="lomba-form" class="btn btn-primary">Simpan lomba</button>
+    </x-slot:actions>
+</x-page-header>
 
-<form method="POST" action="{{ route('panitia.lomba.store') }}" class="form-card">
+<form id="lomba-form" method="POST" action="{{ route('panitia.lomba.store') }}" class="lomba-form-card">
     @csrf
 
-    <div class="form-group">
-        <label for="nama">Nama lomba *</label>
-        <input type="text" id="nama" name="nama" value="{{ old('nama') }}" required maxlength="200">
-        @error('nama') <small class="error">{{ $message }}</small> @enderror
+    <div class="lomba-form-grid">
+        <div class="lomba-form-column">
+            <x-field name="nama" label="Nama lomba" required maxlength="200" placeholder="Contoh: Lomba Desain Poster 17 Agustus" />
+            <x-field name="tagline" label="Tagline" placeholder="Slogan atau tema singkat lomba" />
+            <x-field name="kategori" label="Kategori" placeholder="Contoh: Lingkungan / Seni / Umum" />
+            <x-field name="deskripsi" type="textarea" label="Deskripsi lomba" rows="5" placeholder="Tuliskan deskripsi singkat, latar belakang, dan tujuan lomba." />
+            <x-field name="ketentuan_text" type="textarea" label="Ketentuan lomba" rows="5" placeholder="Tulis satu ketentuan pada setiap baris." />
+        </div>
+
+        <div class="lomba-form-column">
+            <section class="lomba-form-panel">
+                <h2>Upload Gambar / Cover Lomba</h2>
+                <div class="lomba-upload">
+                    <span class="lomba-upload-icon"><x-icon name="upload" /></span>
+                    <strong>Masukkan path atau URL gambar</strong>
+                    <small>Contoh: images/kreasiwarga/poster-1.jpg</small>
+                    <x-field
+                        name="gambar"
+                        label="Path atau URL gambar"
+                        placeholder="images/kreasiwarga/poster-1.jpg"
+                    />
+                </div>
+            </section>
+
+            <section class="lomba-form-panel">
+                <h2>Jadwal Pendaftaran</h2>
+                <x-field name="buka_pendaftaran" type="datetime-local" label="Waktu buka pendaftaran" />
+                <x-field name="batas_pendaftaran" type="datetime-local" label="Batas pendaftaran" required />
+            </section>
+
+            <section class="lomba-form-panel">
+                <h2>Cakupan Peserta</h2>
+                <x-field name="cakupan" type="select" label="Cakupan peserta" required>
+                    <option value="semua" @selected(old('cakupan', 'semua') === 'semua')>Semua RT</option>
+                    <option value="rt" @selected(old('cakupan') === 'rt')>RT tertentu</option>
+                </x-field>
+
+                <div id="pilihan-rt" class="lomba-rt-options" hidden>
+                    <span class="lomba-field-label">Pilih RT peserta</span>
+
+                    @forelse ($rts as $rt)
+                        <label>
+                            <input
+                                type="checkbox"
+                                name="rt_ids[]"
+                                value="{{ $rt->id }}"
+                                @checked(in_array($rt->id, old('rt_ids', [])))
+                            >
+                            {{ $rt->nama }} ({{ $rt->kode }})
+                        </label>
+                    @empty
+                        <p class="muted">Belum ada data RT aktif.</p>
+                    @endforelse
+
+                    @error('rt_ids') <p class="field-err">{{ $message }}</p> @enderror
+                    @error('rt_ids.*') <p class="field-err">{{ $message }}</p> @enderror
+                </div>
+            </section>
+
+            <section class="lomba-form-panel">
+                <h2>Status Lomba</h2>
+                <x-field name="status" type="select" label="Status lomba" required>
+                    <option value="aktif" @selected(old('status', 'aktif') === 'aktif')>Aktif</option>
+                    <option value="draft" @selected(old('status') === 'draft')>Draft</option>
+                    <option value="selesai" @selected(old('status') === 'selesai')>Selesai</option>
+                </x-field>
+            </section>
+        </div>
     </div>
 
-    <div class="form-group">
-        <label for="tagline">Tagline</label>
-        <input type="text" id="tagline" name="tagline" value="{{ old('tagline') }}">
-        @error('tagline') <small class="error">{{ $message }}</small> @enderror
-    </div>
-
-    <div class="form-group">
-        <label for="deskripsi">Deskripsi lomba</label>
-        <textarea id="deskripsi" name="deskripsi" rows="5">{{ old('deskripsi') }}</textarea>
-        @error('deskripsi') <small class="error">{{ $message }}</small> @enderror
-    </div>
-
-    <div class="form-group">
-        <label for="kategori">Kategori</label>
-        <input type="text" id="kategori" name="kategori" value="{{ old('kategori') }}" placeholder="Contoh: Lingkungan">
-        @error('kategori') <small class="error">{{ $message }}</small> @enderror
-    </div>
-
-    <div class="form-group">
-        <label for="gambar">Path atau URL gambar</label>
-        <input type="text" id="gambar" name="gambar" value="{{ old('gambar') }}" placeholder="Contoh: images/lomba.jpg">
-        @error('gambar') <small class="error">{{ $message }}</small> @enderror
-    </div>
-
-    <div class="form-group">
-        <label for="buka_pendaftaran">Waktu buka pendaftaran</label>
-        <input type="datetime-local" id="buka_pendaftaran" name="buka_pendaftaran" value="{{ old('buka_pendaftaran') }}">
-        @error('buka_pendaftaran') <small class="error">{{ $message }}</small> @enderror
-    </div>
-
-    <div class="form-group">
-        <label for="batas_pendaftaran">Batas pendaftaran *</label>
-        <input type="datetime-local" id="batas_pendaftaran" name="batas_pendaftaran" value="{{ old('batas_pendaftaran') }}" required>
-        @error('batas_pendaftaran') <small class="error">{{ $message }}</small> @enderror
-    </div>
-
-    <div class="form-group">
-        <label for="cakupan">Cakupan peserta *</label>
-        <select name="cakupan" id="cakupan" required>
-            <option value="semua" @selected(old('cakupan', 'semua') === 'semua')>Semua RT</option>
-            <option value="rt" @selected(old('cakupan') === 'rt')>RT tertentu</option>
-        </select>
-        @error('cakupan') <small class="error">{{ $message }}</small> @enderror
-    </div>
-
-    <div class="form-group" id="pilihan-rt" hidden>
-        <label>Pilih RT peserta</label>
-
-        @forelse ($rts as $rt)
-            <label style="display:flex; align-items:center; gap:8px; margin:8px 0;">
-                <input
-                    type="checkbox"
-                    name="rt_ids[]"
-                    value="{{ $rt->id }}"
-                    @checked(in_array($rt->id, old('rt_ids', [])))
-                >
-                {{ $rt->nama }} ({{ $rt->kode }})
-            </label>
-        @empty
-            <p>Belum ada data RT aktif. Tambahkan data RT terlebih dahulu sebelum membuat lomba dengan cakupan RT tertentu.</p>
-        @endforelse
-
-        @error('rt_ids') <small class="error">{{ $message }}</small> @enderror
-        @error('rt_ids.*') <small class="error">{{ $message }}</small> @enderror
-    </div>
-
-    <div class="form-group">
-        <label for="ketentuan">Ketentuan lomba</label>
-        <textarea
-            id="ketentuan"
-            name="ketentuan_text"
-            rows="5"
-            placeholder="Tulis satu ketentuan pada setiap baris."
-        >{{ old('ketentuan_text') }}</textarea>
-    </div>
-
-    <div class="form-group">
-        <label for="status">Status lomba *</label>
-        <select name="status" id="status" required>
-            <option value="aktif" @selected(old('status', 'aktif') === 'aktif')>Aktif</option>
-            <option value="draft" @selected(old('status') === 'draft')>Draft</option>
-            <option value="selesai" @selected(old('status') === 'selesai')>Selesai</option>
-        </select>
-        @error('status') <small class="error">{{ $message }}</small> @enderror
-    </div>
-
-    <div style="display:flex; gap:12px; margin-top:24px;">
+    <div class="lomba-form-actions">
         <button type="submit" class="btn btn-primary">Simpan lomba</button>
         <a href="{{ route('panitia.lomba.index') }}" class="btn">Batal</a>
     </div>

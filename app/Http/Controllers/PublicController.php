@@ -22,7 +22,7 @@ class PublicController extends Controller
                 ...LombaStatus::resolve($lomba),
                 'peserta' => $participantCount,
             ])
-            ->take(1)
+            ->take(3)
             ->all();
 
         return view('public.landing', [

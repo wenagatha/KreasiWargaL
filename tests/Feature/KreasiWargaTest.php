@@ -35,7 +35,12 @@ class KreasiWargaTest extends TestCase
 
     public function test_public_pages_render(): void
     {
-        $this->get('/')->assertOk()->assertSee('KreasiWarga');
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('KreasiWarga')
+            ->assertSee('Lingkunganku Bersih, Wargaku Sehat')
+            ->assertSee('Semangat Gotong Royong RW 05')
+            ->assertSee('Pesta Rakyat & Hari Jadi Kampung');
         $this->get('/galeri')->assertOk();
         $this->get('/pemenang')->assertOk()->assertSee('Belum ada pemenang');
         $this->get('/pengumuman')->assertOk();
@@ -138,6 +143,24 @@ class KreasiWargaTest extends TestCase
             ->assertSee('Tren Unggahan Karya Harian')
             ->assertSee('Daftar Karya Terbaru untuk Ditinjau')
             ->assertSee('Poster Kebersihan');
+    }
+
+    public function test_panitia_can_open_lomba_management_page(): void
+    {
+        $panitia = User::factory()->panitia()->create();
+
+        $this->actingAs($panitia)
+            ->get(route('panitia.lomba.index'))
+            ->assertOk()
+            ->assertSee('Kelola Lomba');
+
+        $this->actingAs($panitia)
+            ->get(route('panitia.lomba.create'))
+            ->assertOk()
+            ->assertSee('Upload Gambar / Cover Lomba')
+            ->assertSee('Jadwal Pendaftaran')
+            ->assertSee('Cakupan Peserta')
+            ->assertSee('Status Lomba');
     }
 
     public function test_participant_profile_sidebar_only_shows_edit_profile_history_and_help(): void
