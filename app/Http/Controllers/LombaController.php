@@ -4,13 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Models\Lomba;
 use App\Models\Rt;
-use App\Support\BerkasStorage;                       // BARU
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use RuntimeException;
 
 class LombaController extends Controller
 {
@@ -27,27 +29,25 @@ class LombaController extends Controller
     public function create(): View
     {
         return view('panitia.lomba.create', [
-            'rts' => Rt::where('aktif', true)->orderBy('kode')->get(),
+            'rts' => Rt::whereKey(Auth::user()->rt_id)
+                ->where('aktif', true)
+                ->get(),
         ]);
     }
 
-    public function store(Request $request, BerkasStorage $storage): RedirectResponse   // DIUBAH
+    public function store(Request $request): RedirectResponse
     {
         $validated = $this->validateLomba($request);
+        $coverPath = $this->storeCover($request);
 
-        // BARU: file upload didahulukan, kalau tidak ada pakai isian URL/path
-        $gambar = $request->hasFile('cover')
-            ? $storage->store($request->file('cover'), 'cover')
-            : ($validated['gambar'] ?? null);
-
-        DB::transaction(function () use ($validated, $gambar): void {                   // DIUBAH
+        DB::transaction(function () use ($validated, $coverPath): void {
             $lomba = Lomba::create([
                 'slug' => Str::slug($validated['nama']).'-'.Str::lower(Str::random(6)),
                 'nama' => $validated['nama'],
                 'tagline' => $validated['tagline'] ?? null,
                 'deskripsi' => $validated['deskripsi'] ?? null,
                 'kategori' => $validated['kategori'] ?? null,
-                'gambar' => $gambar,                                                     // DIUBAH
+                'gambar' => $coverPath,
                 'buka_pendaftaran' => $validated['buka_pendaftaran'] ?? null,
                 'batas_pendaftaran' => $validated['batas_pendaftaran'],
                 'cakupan' => $validated['cakupan'],
@@ -58,7 +58,7 @@ class LombaController extends Controller
 
             $lomba->rts()->sync(
                 $validated['cakupan'] === 'rt'
-                    ? ($validated['rt_ids'] ?? [])
+                    ? [$validated['rt_id']]
                     : []
             );
         });
@@ -74,30 +74,28 @@ class LombaController extends Controller
 
         return view('panitia.lomba.edit', [
             'lomba' => $lomba->load('rts'),
-            'rts' => Rt::where('aktif', true)->orderBy('kode')->get(),
+            'rts' => Rt::whereKey(Auth::user()->rt_id)
+                ->where('aktif', true)
+                ->get(),
         ]);
     }
 
-    public function update(Request $request, Lomba $lomba, BerkasStorage $storage): RedirectResponse   // DIUBAH
+    public function update(Request $request, Lomba $lomba): RedirectResponse
     {
         $this->authorizeOwner($lomba);
 
         $validated = $this->validateLomba($request);
+        $oldCoverPath = $lomba->gambar;
+        $coverPath = $this->storeCover($request);
 
-        // BARU
-        $gambar = $request->hasFile('cover')
-            ? $storage->store($request->file('cover'), 'cover')
-            : ($validated['gambar'] ?? null);
-        $gambarLama = $lomba->gambar;
-
-        DB::transaction(function () use ($validated, $lomba, $gambar): void {           // DIUBAH
+        DB::transaction(function () use ($validated, $lomba, $coverPath): void {
             $lomba->update([
                 'nama' => $validated['nama'],
                 // DIHAPUS: baris 'slug' => ... (lihat catatan di bawah)
                 'tagline' => $validated['tagline'] ?? null,
                 'deskripsi' => $validated['deskripsi'] ?? null,
                 'kategori' => $validated['kategori'] ?? null,
-                'gambar' => $gambar,                                                     // DIUBAH
+                'gambar' => $coverPath ?? $lomba->gambar,
                 'buka_pendaftaran' => $validated['buka_pendaftaran'] ?? null,
                 'batas_pendaftaran' => $validated['batas_pendaftaran'],
                 'cakupan' => $validated['cakupan'],
@@ -107,14 +105,13 @@ class LombaController extends Controller
 
             $lomba->rts()->sync(
                 $validated['cakupan'] === 'rt'
-                    ? ($validated['rt_ids'] ?? [])
+                    ? [$validated['rt_id']]
                     : []
             );
         });
 
-        // BARU: hapus file cover lama kalau sudah diganti
-        if ($gambarLama && $gambarLama !== $gambar && $this->isCover($gambarLama)) {
-            $storage->delete($gambarLama);
+        if ($coverPath !== null) {
+            $this->deleteCover($oldCoverPath);
         }
 
         return redirect()
@@ -122,7 +119,7 @@ class LombaController extends Controller
             ->with('success', 'Lomba berhasil diperbarui.');
     }
 
-    public function destroy(Lomba $lomba, BerkasStorage $storage): RedirectResponse     // DIUBAH
+    public function destroy(Lomba $lomba): RedirectResponse
     {
         $this->authorizeOwner($lomba);
 
@@ -133,12 +130,9 @@ class LombaController extends Controller
             );
         }
 
-        // BARU
-        if ($lomba->gambar && $this->isCover($lomba->gambar)) {
-            $storage->delete($lomba->gambar);
-        }
-
+        $coverPath = $lomba->gambar;
         $lomba->delete();
+        $this->deleteCover($coverPath);
 
         return redirect()
             ->route('panitia.lomba.index')
@@ -152,12 +146,6 @@ class LombaController extends Controller
             403,
             'Lu hanya dapat mengubah lomba yang lu buat sendiri.'
         );
-    }
-
-    // BARU: cek apakah nilai gambar adalah file hasil upload (bukan URL/path biasa)
-    private function isCover(string $path): bool
-    {
-        return (bool) preg_match('#^cover/[a-f0-9]{32}\.(jpg|jpeg|png|webp)$#i', $path);
     }
 
     private function validateLomba(Request $request): array
@@ -177,16 +165,44 @@ class LombaController extends Controller
             'tagline' => ['nullable', 'string', 'max:255'],
             'deskripsi' => ['nullable', 'string'],
             'kategori' => ['nullable', 'string', 'max:100'],
-            'gambar' => ['nullable', 'string', 'max:255'],
-            'cover' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048'],      // BARU
+            'gambar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'buka_pendaftaran' => ['nullable', 'date'],
             'batas_pendaftaran' => ['required', 'date', 'after_or_equal:buka_pendaftaran'],
             'cakupan' => ['required', 'in:semua,rt'],
-            'rt_ids' => ['nullable', 'array'],
-            'rt_ids.*' => ['integer', 'exists:rts,id'],
+            'rt_id' => [
+                'exclude_unless:cakupan,rt',
+                'required',
+                'integer',
+                Rule::exists('rts', 'id')->where('aktif', true),
+                Rule::in([Auth::user()->rt_id]),
+            ],
             'ketentuan' => ['nullable', 'array'],
             'ketentuan.*' => ['string', 'max:1000'],
             'status' => ['required', 'in:aktif,draft,selesai'],
         ]);
+    }
+
+    private function storeCover(Request $request): ?string
+    {
+        if (! $request->hasFile('gambar')) {
+            return null;
+        }
+
+        $path = $request->file('gambar')->storePublicly('lomba-covers', 'public');
+
+        if (! is_string($path)) {
+            throw new RuntimeException('Gagal menyimpan cover lomba.');
+        }
+
+        return 'storage/'.$path;
+    }
+
+    private function deleteCover(?string $gambar): void
+    {
+        if (! is_string($gambar) || ! preg_match('#^storage/lomba-covers/[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)$#i', $gambar)) {
+            return;
+        }
+
+        Storage::disk('public')->delete(substr($gambar, strlen('storage/')));
     }
 }
