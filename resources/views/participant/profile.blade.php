@@ -22,13 +22,4 @@
     <x-field name="password_baru_confirmation" type="password" label="Ulangi kata sandi baru" required />
     <x-button type="submit">Ubah kata sandi</x-button>
   </form>
-</div></section>
-<section class="panel" style="margin-top:16px"><div class="panel-b">
-  <h2>Keluar dari akun</h2>
-  <p class="muted" style="margin-bottom:16px">Keluar dari KreasiWarga pada perangkat ini.</p>
-  <form method="post" action="{{ route('logout') }}">
-    @csrf
-    <x-button type="submit" variant="danger">Keluar <x-icon name="logout" /></x-button>
-  </form>
-</div></section>
 @endsection

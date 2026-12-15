@@ -18,10 +18,26 @@
         <li><a href="{{ route('participant.history') }}"><x-icon name="folder" />Riwayat</a></li>
       </ul>
     </nav>
-    <div class="help">
-      <b>Butuh bantuan?</b>
-      Baca ketentuan di halaman tiap kompetisi, atau tanyakan ke panitia RT/RW kamu.
-    </div>
+    <div class="side-foot">
+      <button type="button" class="btn btn-danger side-foot-btn"
+              onclick="this.closest('.side-foot').querySelector('dialog').showModal()">
+        Keluar <x-icon name="logout" />
+      </button>
+
+      <dialog class="confirm-dialog" aria-labelledby="logout-title" aria-describedby="logout-desc"
+              onclick="if (event.target === this) this.close()">
+        <form method="post" action="{{ route('logout') }}">
+          @csrf
+          <div class="confirm-body">
+            <h2 id="logout-title">Keluar dari akun?</h2>
+            <p id="logout-desc">Apakah Anda yakin ingin keluar?</p>
+            <div class="confirm-actions">
+              <button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Batal</button>
+              <button type="submit" class="btn confirm-yes">Ya, keluar</button>
+            </div>
+          </div>
+        </form>
+      </dialog>
   </aside>
 
   <div style="min-width:0">
