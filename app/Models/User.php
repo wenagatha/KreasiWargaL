@@ -4,12 +4,11 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-
 
 class User extends Authenticatable
 {
@@ -51,9 +50,9 @@ class User extends Authenticatable
         return $this->role === self::ROLE_PANITIA;
     }
 
-    public function karya(): HasMany
+    public function karya(): HasOne
     {
-        return $this->hasMany(Karya::class);
+        return $this->hasOne(Karya::class);
     }
 
     public function rt(): BelongsTo

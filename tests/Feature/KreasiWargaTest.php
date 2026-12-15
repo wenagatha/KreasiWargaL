@@ -376,6 +376,41 @@ class KreasiWargaTest extends TestCase
         ]);
     }
 
+    public function test_sightengine_detector_saves_ai_score_from_success_response(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://api.sightengine.com/1.0/check.json' => Http::response([
+                'status' => 'success',
+                'type' => ['ai_generated' => 0.97],
+            ]),
+        ]);
+        config(['services.detector.cafile' => null]);
+
+        $participant = User::factory()->create();
+        $work = $participant->karya()->create([
+            'nama_peserta' => 'Budi',
+            'judul' => 'Poster Hijau',
+            'deskripsi' => 'Karya tentang kebersihan.',
+            'file_poster' => 'poster/'.bin2hex(random_bytes(16)).'.jpg',
+            'status' => Karya::STATUS_MENUNGGU,
+            'ai_status' => 'menunggu',
+        ]);
+        $path = $this->uploads.'/poster/'.basename($work->file_poster);
+        File::ensureDirectoryExists(dirname($path));
+        file_put_contents($path, 'poster');
+
+        (new CheckPosterWithDetector($work->id, $path))->handle();
+
+        $this->assertDatabaseHas('karya', [
+            'id' => $work->id,
+            'ai_status' => 'selesai',
+            'ai_skor' => 0.97,
+            'perlu_cek_ai' => true,
+        ]);
+        Http::assertSent(fn ($request): bool => $request->url() === 'https://api.sightengine.com/1.0/check.json');
+    }
+
     public function test_participant_cannot_open_another_participant_poster(): void
     {
         $owner = User::factory()->create();

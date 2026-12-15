@@ -69,7 +69,10 @@ class CheckPosterWithDetector implements ShouldQueue
     /** @return array{0: float, 1: list<string>} */
     private function viaSightengine(): array
     {
-        $res = Http::timeout(30)
+        $verify = config('services.detector.cafile') ?: true;
+
+        $res = Http::withOptions(['verify' => $verify])
+            ->timeout(30)
             ->attach('media', file_get_contents($this->absolutePath), basename($this->absolutePath))
             ->post('https://api.sightengine.com/1.0/check.json', [
                 'models' => 'genai',
