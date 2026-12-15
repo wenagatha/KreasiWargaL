@@ -40,9 +40,7 @@
         </div>
       </div>
     @else
-      <a href="{{ route('login') }}" class="landing-icon" aria-label="Notifikasi">
-        <x-icon name="bell" />
-      </a>
+    <span aria-hidden="true"></span>
     @endif
     <x-logo class="landing-brand" />
     <div class="landing-header-actions">
