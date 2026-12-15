@@ -22,10 +22,30 @@
         <li><a href="{{ route('panitia.notifications') }}"><x-icon name="bell" />Notifikasi</a></li>
         <li><a href="{{ route('panitia.history') }}"><x-icon name="folder" />Riwayat</a></li>
         <li><a href="{{ route('panitia.profile') }}"><x-icon name="user" />Profil</a></li>
-        <li><form method="post" action="{{ route('logout') }}">@csrf<button type="submit" class="logout"><x-icon name="logout" />Keluar</button></form></li>
       </ul>
     </nav>
-  </aside>
+    <div class="side-foot">
+      <button type="button" class="btn btn-danger side-foot-btn"
+              onclick="this.closest('.side-foot').querySelector('dialog').showModal()">
+        Keluar <x-icon name="logout" />
+      </button>
+
+      <dialog class="confirm-dialog" aria-labelledby="logout-title" aria-describedby="logout-desc"
+              onclick="if (event.target === this) this.close()">
+        <form method="post" action="{{ route('logout') }}">
+          @csrf
+          <div class="confirm-body">
+            <h2 id="logout-title">Keluar dari akun?</h2>
+            <p id="logout-desc">Apakah Anda yakin ingin keluar?</p>
+            <div class="confirm-actions">
+              <button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Batal</button>
+              <button type="submit" class="btn confirm-yes">Ya, keluar</button>
+            </div>
+          </div>
+        </form>
+      </dialog>    <div class="side-foot">
+    </div>
+  </aside>  
   <div style="min-width:0">
     <main class="main"><x-flash in-app />@yield('content')</main>
   </div>
