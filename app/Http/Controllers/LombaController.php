@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Lomba;
 use App\Models\Rt;
+use App\Support\BerkasStorage;                       // BARU
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -30,18 +31,23 @@ class LombaController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, BerkasStorage $storage): RedirectResponse   // DIUBAH
     {
         $validated = $this->validateLomba($request);
 
-        DB::transaction(function () use ($validated): void {
+        // BARU: file upload didahulukan, kalau tidak ada pakai isian URL/path
+        $gambar = $request->hasFile('cover')
+            ? $storage->store($request->file('cover'), 'cover')
+            : ($validated['gambar'] ?? null);
+
+        DB::transaction(function () use ($validated, $gambar): void {                   // DIUBAH
             $lomba = Lomba::create([
                 'slug' => Str::slug($validated['nama']).'-'.Str::lower(Str::random(6)),
                 'nama' => $validated['nama'],
                 'tagline' => $validated['tagline'] ?? null,
                 'deskripsi' => $validated['deskripsi'] ?? null,
                 'kategori' => $validated['kategori'] ?? null,
-                'gambar' => $validated['gambar'] ?? null,
+                'gambar' => $gambar,                                                     // DIUBAH
                 'buka_pendaftaran' => $validated['buka_pendaftaran'] ?? null,
                 'batas_pendaftaran' => $validated['batas_pendaftaran'],
                 'cakupan' => $validated['cakupan'],
@@ -72,20 +78,26 @@ class LombaController extends Controller
         ]);
     }
 
-    public function update(Request $request, Lomba $lomba): RedirectResponse
+    public function update(Request $request, Lomba $lomba, BerkasStorage $storage): RedirectResponse   // DIUBAH
     {
         $this->authorizeOwner($lomba);
 
         $validated = $this->validateLomba($request);
 
-        DB::transaction(function () use ($validated, $lomba): void {
+        // BARU
+        $gambar = $request->hasFile('cover')
+            ? $storage->store($request->file('cover'), 'cover')
+            : ($validated['gambar'] ?? null);
+        $gambarLama = $lomba->gambar;
+
+        DB::transaction(function () use ($validated, $lomba, $gambar): void {           // DIUBAH
             $lomba->update([
                 'nama' => $validated['nama'],
-                'slug' => Str::slug($validated['nama']).'-'.Str::lower(Str::random(6)),
+                // DIHAPUS: baris 'slug' => ... (lihat catatan di bawah)
                 'tagline' => $validated['tagline'] ?? null,
                 'deskripsi' => $validated['deskripsi'] ?? null,
                 'kategori' => $validated['kategori'] ?? null,
-                'gambar' => $validated['gambar'] ?? null,
+                'gambar' => $gambar,                                                     // DIUBAH
                 'buka_pendaftaran' => $validated['buka_pendaftaran'] ?? null,
                 'batas_pendaftaran' => $validated['batas_pendaftaran'],
                 'cakupan' => $validated['cakupan'],
@@ -100,12 +112,17 @@ class LombaController extends Controller
             );
         });
 
+        // BARU: hapus file cover lama kalau sudah diganti
+        if ($gambarLama && $gambarLama !== $gambar && $this->isCover($gambarLama)) {
+            $storage->delete($gambarLama);
+        }
+
         return redirect()
             ->route('panitia.lomba.index')
             ->with('success', 'Lomba berhasil diperbarui.');
     }
 
-    public function destroy(Lomba $lomba): RedirectResponse
+    public function destroy(Lomba $lomba, BerkasStorage $storage): RedirectResponse     // DIUBAH
     {
         $this->authorizeOwner($lomba);
 
@@ -114,6 +131,11 @@ class LombaController extends Controller
                 'error',
                 'Lomba tidak dapat dihapus karena sudah memiliki karya peserta.'
             );
+        }
+
+        // BARU
+        if ($lomba->gambar && $this->isCover($lomba->gambar)) {
+            $storage->delete($lomba->gambar);
         }
 
         $lomba->delete();
@@ -132,6 +154,11 @@ class LombaController extends Controller
         );
     }
 
+    // BARU: cek apakah nilai gambar adalah file hasil upload (bukan URL/path biasa)
+    private function isCover(string $path): bool
+    {
+        return (bool) preg_match('#^cover/[a-f0-9]{32}\.(jpg|jpeg|png|webp)$#i', $path);
+    }
 
     private function validateLomba(Request $request): array
     {
@@ -151,6 +178,7 @@ class LombaController extends Controller
             'deskripsi' => ['nullable', 'string'],
             'kategori' => ['nullable', 'string', 'max:100'],
             'gambar' => ['nullable', 'string', 'max:255'],
+            'cover' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048'],      // BARU
             'buka_pendaftaran' => ['nullable', 'date'],
             'batas_pendaftaran' => ['required', 'date', 'after_or_equal:buka_pendaftaran'],
             'cakupan' => ['required', 'in:semua,rt'],
@@ -161,5 +189,4 @@ class LombaController extends Controller
             'status' => ['required', 'in:aktif,draft,selesai'],
         ]);
     }
-
 }

@@ -23,6 +23,8 @@ Route::post('/masuk', [AuthController::class, 'login'])->name('login.submit');
 Route::post('/daftar-akun', [AuthController::class, 'register'])->name('signup.submit');
 Route::post('/keluar', [AuthController::class, 'logout'])->name('logout');
 
+Route::get('/lomba/{lomba}/cover', [PublicController::class, 'lombaCover'])->name('lomba.cover');
+
 Route::middleware('peserta')->group(function (): void {
     Route::get('/beranda', [ParticipantController::class, 'dashboard'])->name('beranda');
     Route::get('/lomba/{competition}/daftar', [ParticipantController::class, 'showRegistration'])->name('lomba.register');

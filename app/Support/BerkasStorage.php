@@ -10,7 +10,7 @@ class BerkasStorage
 {
     public function store(UploadedFile $file, string $folder): string
     {
-        abort_unless(in_array($folder, ['poster', 'foto'], true), 404);
+        abort_unless(in_array($folder, ['poster', 'foto', 'cover'], true), 404);
 
         $name = bin2hex(random_bytes(16)).'.'.strtolower($file->getClientOriginalExtension());
         $directory = $this->basePath().DIRECTORY_SEPARATOR.$folder;
@@ -39,7 +39,7 @@ class BerkasStorage
     public function absolutePath(string $relativePath): string
     {
         abort_unless(preg_match(
-            '#^(poster|foto)/[a-f0-9]{32}\.(jpg|jpeg|png|webp)$#i',
+            '#^(poster|foto|cover)/[a-f0-9]{32}\.(jpg|jpeg|png|webp)$#i',
             $relativePath,
         ), 404);
 

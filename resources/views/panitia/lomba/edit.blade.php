@@ -10,7 +10,7 @@
     text="Perbarui informasi dan pengaturan kompetisi."
 />
 
-<form method="POST" action="{{ route('panitia.lomba.update', $lomba) }}" class="form-card">
+<form method="POST" action="{{ route('panitia.lomba.update', $lomba) }}" class="form-card" enctype="multipart/form-data>
     @csrf
     @method('PUT')
 
@@ -38,8 +38,20 @@
         @error('kategori') <small class="error">{{ $message }}</small> @enderror
     </div>
 
+    @if ($lomba->cover_url)
     <div class="form-group">
-        <label for="gambar">Path atau URL gambar</label>
+        <label>Cover saat ini</label>
+        <img src="{{ $lomba->cover_url }}" alt="Cover {{ $lomba->nama }}" style="max-width:200px;border:2px solid var(--navy);border-radius:var(--r-md)">
+    </div>
+    @endif
+    
+    <div class="form-group">
+        <label for="cover">Ganti cover dari komputer (JPG/PNG/WEBP, maks 2 MB)</label>
+        <input type="file" id="cover" name="cover" accept=".jpg,.jpeg,.png,.webp">
+        @error('cover') <small class="error">{{ $message }}</small> @enderror</div>
+        
+    <div class="form-group">
+        <label for="gambar">Atau path / URL gambar</label>
         <input type="text" id="gambar" name="gambar" value="{{ old('gambar', $lomba->gambar) }}">
         @error('gambar') <small class="error">{{ $message }}</small> @enderror
     </div>

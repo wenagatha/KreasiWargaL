@@ -15,7 +15,7 @@
     </x-slot:actions>
 </x-page-header>
 
-<form id="lomba-form" method="POST" action="{{ route('panitia.lomba.store') }}" class="lomba-form-card">
+<form id="lomba-form" method="POST" action="{{ route('panitia.lomba.store') }}" class="lomba-form-card" enctype="multipart/form-data">
     @csrf
 
     <div class="lomba-form-grid">
@@ -32,13 +32,11 @@
                 <h2>Upload Gambar / Cover Lomba</h2>
                 <div class="lomba-upload">
                     <span class="lomba-upload-icon"><x-icon name="upload" /></span>
-                    <strong>Masukkan path atau URL gambar</strong>
-                    <small>Contoh: images/kreasiwarga/poster-1.jpg</small>
-                    <x-field
-                        name="gambar"
-                        label="Path atau URL gambar"
-                        placeholder="images/kreasiwarga/poster-1.jpg"
-                    />
+                    <strong>Pilih gambar dari komputer</strong>
+                    <small>JPG, PNG, atau WEBP. Maksimal 2 MB.</small>
+                    <x-field name="cover" type="file" label="File gambar" accept=".jpg,.jpeg,.png,.webp" />
+                    <small>Atau isi URL / path gambar (dipakai kalau tidak ada file):</small>
+                    <x-field name="gambar" label="Path atau URL gambar" placeholder="images/kreasiwarga/poster-1.jpg" />
                 </div>
             </section>
 

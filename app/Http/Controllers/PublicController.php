@@ -13,6 +13,12 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class PublicController extends Controller
 {
+    public function lombaCover(Lomba $lomba, BerkasStorage $storage)
+{
+    abort_unless($lomba->gambar, 404);
+
+    return $storage->stream($lomba->gambar);
+}   
     public function landing(): View
     {
         $participantCount = Karya::count();
