@@ -1,9 +1,9 @@
 <?php
 
-use App\Http\Controllers\LombaController;
 use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\GalleryController;
+use App\Http\Controllers\LombaController;
 use App\Http\Controllers\PanitiaController;
 use App\Http\Controllers\ParticipantController;
 use App\Http\Controllers\PublicController;

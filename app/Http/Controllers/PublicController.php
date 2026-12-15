@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Karya;
-use App\Models\Lomba;                                   // BARU
+use App\Models\Lomba;
 use App\Models\Pengumuman;
 use App\Models\User;
 use App\Support\BerkasStorage;
@@ -16,8 +16,8 @@ class PublicController extends Controller
 {
     public function landing(): View
     {
-        // DIUBAH: kompetisi diambil dari tabel lombas, bukan dari config
-        $competitions = Lomba::tampil()
+        $participantCount = Karya::count();
+        $storedCompetitions = Lomba::tampil()
             ->with('rts')
             ->withCount('karya')
             ->take(3)
@@ -30,13 +30,22 @@ class PublicController extends Controller
                     ...LombaStatus::resolve($data),
                     'peserta' => $lomba->karya_count,
                 ];
-            })
-            ->all();
+            });
+        $competitions = $storedCompetitions->isNotEmpty()
+            ? $storedCompetitions->all()
+            : collect(config('kreasiwarga.pilihan'))
+                ->map(fn (array $lomba): array => [
+                    ...$lomba,
+                    ...LombaStatus::resolve($lomba),
+                    'peserta' => $participantCount,
+                ])
+                ->take(3)
+                ->all();
 
         return view('public.landing', [
             'works' => Karya::where('status', Karya::STATUS_DIVERIFIKASI)->latest()->limit(3)->get(),
             'announcements' => Pengumuman::where('dipublikasi', true)->latest()->limit(3)->get(),
-            'lomba' => config('kreasiwarga.lomba'),
+            'lomba' => $competitions[0] ?? config('kreasiwarga.lomba'),
             'competitions' => $competitions,
             'stats' => [
                 'participants' => User::where('role', User::ROLE_PESERTA)->count(),

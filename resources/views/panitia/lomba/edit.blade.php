@@ -10,7 +10,7 @@
     text="Perbarui informasi dan pengaturan kompetisi."
 />
 
-<form method="POST" action="{{ route('panitia.lomba.update', $lomba) }}" class="form-card" enctype="multipart/form-data>
+<form method="POST" action="{{ route('panitia.lomba.update', $lomba) }}" enctype="multipart/form-data" class="form-card">
     @csrf
     @method('PUT')
 
@@ -38,21 +38,14 @@
         @error('kategori') <small class="error">{{ $message }}</small> @enderror
     </div>
 
-    @if ($lomba->cover_url)
     <div class="form-group">
+        @if ($lomba->cover_url)
         <label>Cover saat ini</label>
-        <img src="{{ $lomba->cover_url }}" alt="Cover {{ $lomba->nama }}" style="max-width:200px;border:2px solid var(--navy);border-radius:var(--r-md)">
-    </div>
-    @endif
-    
-    <div class="form-group">
-        <label for="cover">Ganti cover dari komputer (JPG/PNG/WEBP, maks 2 MB)</label>
-        <input type="file" id="cover" name="cover" accept=".jpg,.jpeg,.png,.webp">
-        @error('cover') <small class="error">{{ $message }}</small> @enderror</div>
-        
-    <div class="form-group">
-        <label for="gambar">Atau path / URL gambar</label>
-        <input type="text" id="gambar" name="gambar" value="{{ old('gambar', $lomba->gambar) }}">
+        <p><img src="{{ $lomba->cover_url }}" alt="Cover {{ $lomba->nama }}" style="max-width:200px; max-height:240px; object-fit:cover;"></p>
+        @endif
+        <label for="f-gambar">File cover lomba</label>
+        <input type="file" id="f-gambar" name="gambar" accept=".jpg,.jpeg,.png,.webp">
+        <small>JPG, JPEG, PNG, atau WebP. Maksimal 5 MB. Kosongkan jika tidak ingin mengganti cover.</small>
         @error('gambar') <small class="error">{{ $message }}</small> @enderror
     </div>
 
@@ -89,24 +82,24 @@
     </div>
 
     <div class="form-group" id="pilihan-rt" hidden>
-        <label>Pilih RT peserta</label>
-
-        @forelse ($rts as $rt)
-            <label style="display:flex; align-items:center; gap:8px; margin:8px 0;">
-                <input
-                    type="checkbox"
-                    name="rt_ids[]"
+        <label for="rt_id">RT peserta *</label>
+        <select name="rt_id" id="rt_id">
+            <option value="">Pilih RT</option>
+            @foreach ($rts as $rt)
+                <option
                     value="{{ $rt->id }}"
-                    @checked(in_array($rt->id, old('rt_ids', $lomba->rts->pluck('id')->all())))
+                    @selected((string) old('rt_id', $lomba->rts->first()?->id) === (string) $rt->id)
                 >
-                {{ $rt->nama }} ({{ $rt->kode }})
-            </label>
-        @empty
-            <p>Belum ada data RT aktif.</p>
-        @endforelse
+                    {{ $rt->nama }} ({{ $rt->kode }})
+                </option>
+            @endforeach
+        </select>
 
-        @error('rt_ids') <small class="error">{{ $message }}</small> @enderror
-        @error('rt_ids.*') <small class="error">{{ $message }}</small> @enderror
+        @if ($rts->isEmpty())
+            <small>Akun panitia ini belum memiliki RT aktif.</small>
+        @endif
+
+        @error('rt_id') <small class="error">{{ $message }}</small> @enderror
     </div>
 
     <div class="form-group">
@@ -136,11 +129,13 @@
 </form>
 
 <script>
-    const cakupan = document.getElementById('cakupan');
+    const cakupan = document.querySelector('[name="cakupan"]');
     const pilihanRt = document.getElementById('pilihan-rt');
+    const rtSelect = document.getElementById('rt_id');
 
     function aturPilihanRt() {
         pilihanRt.hidden = cakupan.value !== 'rt';
+        rtSelect.required = cakupan.value === 'rt';
     }
 
     cakupan.addEventListener('change', aturPilihanRt);

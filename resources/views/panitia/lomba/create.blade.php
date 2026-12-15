@@ -32,11 +32,14 @@
                 <h2>Upload Gambar / Cover Lomba</h2>
                 <div class="lomba-upload">
                     <span class="lomba-upload-icon"><x-icon name="upload" /></span>
-                    <strong>Pilih gambar dari komputer</strong>
-                    <small>JPG, PNG, atau WEBP. Maksimal 2 MB.</small>
-                    <x-field name="cover" type="file" label="File gambar" accept=".jpg,.jpeg,.png,.webp" />
-                    <small>Atau isi URL / path gambar (dipakai kalau tidak ada file):</small>
-                    <x-field name="gambar" label="Path atau URL gambar" placeholder="images/kreasiwarga/poster-1.jpg" />
+                    <strong>Pilih file gambar cover</strong>
+                    <small>JPG, JPEG, PNG, atau WebP. Maksimal 5 MB.</small>
+                    <x-field
+                        name="gambar"
+                        type="file"
+                        label="File cover lomba"
+                        accept=".jpg,.jpeg,.png,.webp"
+                    />
                 </div>
             </section>
 
@@ -54,24 +57,19 @@
                 </x-field>
 
                 <div id="pilihan-rt" class="lomba-rt-options" hidden>
-                    <span class="lomba-field-label">Pilih RT peserta</span>
+                    <x-field name="rt_id" type="select" label="RT peserta" :required="old('cakupan', 'semua') === 'rt'">
+                        <option value="">Pilih RT</option>
+                        @foreach ($rts as $rt)
+                            <option value="{{ $rt->id }}" @selected((string) old('rt_id') === (string) $rt->id)>
+                                {{ $rt->nama }} ({{ $rt->kode }})
+                            </option>
+                        @endforeach
+                    </x-field>
 
-                    @forelse ($rts as $rt)
-                        <label>
-                            <input
-                                type="checkbox"
-                                name="rt_ids[]"
-                                value="{{ $rt->id }}"
-                                @checked(in_array($rt->id, old('rt_ids', [])))
-                            >
-                            {{ $rt->nama }} ({{ $rt->kode }})
-                        </label>
-                    @empty
-                        <p class="muted">Belum ada data RT aktif.</p>
-                    @endforelse
-
-                    @error('rt_ids') <p class="field-err">{{ $message }}</p> @enderror
-                    @error('rt_ids.*') <p class="field-err">{{ $message }}</p> @enderror
+                    @if ($rts->isEmpty())
+                        <p class="muted">RT aktif untuk akun panitia ini belum ditetapkan.</p>
+                    @endif
+                    @error('rt_id') <p class="field-err">{{ $message }}</p> @enderror
                 </div>
             </section>
 
@@ -93,11 +91,13 @@
 </form>
 
 <script>
-    const cakupan = document.getElementById('cakupan');
+    const cakupan = document.querySelector('[name="cakupan"]');
     const pilihanRt = document.getElementById('pilihan-rt');
+    const rtSelect = document.querySelector('[name="rt_id"]');
 
     function aturPilihanRt() {
         pilihanRt.hidden = cakupan.value !== 'rt';
+        rtSelect.required = cakupan.value === 'rt';
     }
 
     cakupan.addEventListener('change', aturPilihanRt);
