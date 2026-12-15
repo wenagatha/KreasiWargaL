@@ -8,6 +8,12 @@
       <p class="grp">Panitia</p>
       <ul>
         <li><a href="{{ route('panitia.dashboard') }}"><x-icon name="dash" />Dashboard</a></li>
+        <li>
+        <a href="{{ route('panitia.lomba.index') }}">
+            <x-icon name="trophy" />
+            Kelola Lomba
+        </a>
+        </li>
         <li><a href="{{ route('panitia.karya.index') }}"><x-icon name="folder" />Karya Peserta</a></li>
         <li><a href="{{ route('panitia.detector.index') }}"><x-icon name="eye" />AI Detector</a></li>
         <li><a href="{{ route('panitia.candidates.index') }}"><x-icon name="star" />Kandidat</a></li>

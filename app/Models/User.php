@@ -6,8 +6,10 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+
 
 class User extends Authenticatable
 {
@@ -23,6 +25,7 @@ class User extends Authenticatable
         'password',
         'role',
         'foto_profil',
+        'rt_id',
     ];
 
     protected $hidden = [
@@ -48,9 +51,19 @@ class User extends Authenticatable
         return $this->role === self::ROLE_PANITIA;
     }
 
-    public function karya(): HasOne
+    public function karya(): HasMany
     {
-        return $this->hasOne(Karya::class);
+        return $this->hasMany(Karya::class);
+    }
+
+    public function rt(): BelongsTo
+    {
+        return $this->belongsTo(Rt::class);
+    }
+
+    public function lombaDibuat(): HasMany
+    {
+        return $this->hasMany(Lomba::class, 'dibuat_oleh');
     }
 
     public function notifikasi(): HasMany

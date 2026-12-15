@@ -29,6 +29,7 @@ class Karya extends Model
 
     protected $fillable = [
         'user_id',
+        'lomba_id',
         'nama_peserta',
         'judul',
         'deskripsi',
@@ -58,6 +59,11 @@ class Karya extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+    
+    public function lomba(): BelongsTo
+    {
+        return $this->belongsTo(Lomba::class);
     }
 
     public function isPemenang(): bool

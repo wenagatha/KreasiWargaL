@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\LombaController;
 use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\GalleryController;
@@ -36,6 +37,12 @@ Route::middleware('peserta')->group(function (): void {
 });
 
 Route::prefix('panitia')->name('panitia.')->middleware('panitia')->group(function (): void {
+    Route::get('/lomba', [LombaController::class, 'index'])->name('lomba.index');
+    Route::get('/lomba/tambah', [LombaController::class, 'create'])->name('lomba.create');
+    Route::post('/lomba', [LombaController::class, 'store'])->name('lomba.store');
+    Route::get('/lomba/{lomba}/edit', [LombaController::class, 'edit'])->name('lomba.edit');
+    Route::put('/lomba/{lomba}', [LombaController::class, 'update'])->name('lomba.update');
+    Route::delete('/lomba/{lomba}', [LombaController::class, 'destroy'])->name('lomba.destroy');
     Route::get('/dashboard', [PanitiaController::class, 'dashboard'])->name('dashboard');
     Route::get('/karya', [PanitiaController::class, 'karyaIndex'])->name('karya.index');
     Route::get('/karya/{karya}', [PanitiaController::class, 'karyaShow'])->name('karya.show');
