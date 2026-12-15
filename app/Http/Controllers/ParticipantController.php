@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Jobs\CheckPosterWithDetector;
 use App\Models\Karya;
+use App\Models\Lomba;                                   // BARU
 use App\Support\ActivityLog;
 use App\Support\BerkasStorage;
 use App\Support\LombaStatus;
@@ -18,13 +19,25 @@ class ParticipantController extends Controller
     public function dashboard(): View
     {
         $user = Auth::user();
-        $lomba = config('kreasiwarga.lomba');
-        $upcomingCompetition = collect(config('kreasiwarga.pilihan'))
-            ->map(fn (array $competition): array => [
-                ...$competition,
-                ...LombaStatus::resolve($competition),
-            ])
-            ->first(fn (array $competition): bool => $competition['status'] === 'Segera dibuka');
+
+        // DIUBAH: kompetisi diambil dari tabel lombas, difilter sesuai RT peserta
+        $kompetisi = Lomba::tampil()
+            ->untukRt($user->rt_id)
+            ->with('rts')
+            ->withCount('karya')
+            ->get()
+            ->map(function (Lomba $lomba): array {
+                $data = $lomba->toKompetisi();
+
+                return [
+                    ...$data,
+                    ...LombaStatus::resolve($data),
+                    'peserta' => $lomba->karya_count,
+                ];
+            });
+
+        $upcomingCompetition = $kompetisi
+            ->first(fn (array $c): bool => $c['status'] === 'Segera dibuka');
 
         return view('participant.dashboard', [
             'user' => $user,
@@ -32,13 +45,10 @@ class ParticipantController extends Controller
             'notifications' => $user->notifikasi()->latest()->limit(4)->get(),
             'history' => $user->riwayat()->latest()->limit(5)->get(),
             'showNotificationPopover' => true,
-            'competitions' => [
-                [
-                    ...$lomba,
-                    ...LombaStatus::resolve($lomba),
-                    'peserta' => Karya::count(),
-                ],
-            ],
+            'competitions' => $kompetisi
+                ->reject(fn (array $c): bool => $upcomingCompetition && $c['slug'] === $upcomingCompetition['slug'])
+                ->values()
+                ->all(),
             'upcomingCompetition' => $upcomingCompetition,
         ]);
     }
@@ -53,14 +63,16 @@ class ParticipantController extends Controller
 
     public function showRegistration(string $competition): View
     {
-        $lomba = collect(config('kreasiwarga.pilihan'))
-            ->firstWhere('slug', $competition);
-
-        abort_unless($lomba, 404);
+        // DIUBAH: cari lomba di tabel lombas
+        $lomba = Lomba::tampil()
+            ->untukRt(Auth::user()->rt_id)
+            ->with('rts')
+            ->where('slug', $competition)
+            ->firstOrFail();
 
         return view('participant.upload', [
             'work' => Auth::user()->karya,
-            'lomba' => $lomba,
+            'lomba' => $lomba->toKompetisi(),
         ]);
     }
 

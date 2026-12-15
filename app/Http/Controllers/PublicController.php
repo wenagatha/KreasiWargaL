@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Karya;
+use App\Models\Lomba;                                   // BARU
 use App\Models\Pengumuman;
 use App\Models\User;
 use App\Support\BerkasStorage;
@@ -13,22 +14,23 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class PublicController extends Controller
 {
-    public function lombaCover(Lomba $lomba, BerkasStorage $storage)
-{
-    abort_unless($lomba->gambar, 404);
-
-    return $storage->stream($lomba->gambar);
-}   
     public function landing(): View
     {
-        $participantCount = Karya::count();
-        $competitions = collect(config('kreasiwarga.pilihan'))
-            ->map(fn (array $lomba): array => [
-                ...$lomba,
-                ...LombaStatus::resolve($lomba),
-                'peserta' => $participantCount,
-            ])
+        // DIUBAH: kompetisi diambil dari tabel lombas, bukan dari config
+        $competitions = Lomba::tampil()
+            ->with('rts')
+            ->withCount('karya')
             ->take(3)
+            ->get()
+            ->map(function (Lomba $lomba): array {
+                $data = $lomba->toKompetisi();
+
+                return [
+                    ...$data,
+                    ...LombaStatus::resolve($data),
+                    'peserta' => $lomba->karya_count,
+                ];
+            })
             ->all();
 
         return view('public.landing', [
@@ -41,6 +43,13 @@ class PublicController extends Controller
                 'works' => Karya::count(),
             ],
         ]);
+    }
+
+    public function lombaCover(Lomba $lomba, BerkasStorage $storage): BinaryFileResponse
+    {
+        abort_unless($lomba->gambar, 404);
+
+        return $storage->stream($lomba->gambar);
     }
 
     public function winners(): View
